@@ -135,34 +135,44 @@ pub(crate) fn push_where_clause(query_builder: &mut QueryBuilder<Sqlite>, has_wh
     }
 }
 
+const FOLDER_SORT_EXPR: &str =
+    "SUBSTR(d.filepath, 1, LENGTH(d.filepath) - LENGTH(d.filename)) COLLATE NOCASE";
+
 /// Map the frontend's browse sort selection to a deterministic SQL ORDER BY
-/// clause. The `filename`/`id` tiebreakers keep pagination stable across pages.
+/// clause. Each primary sort uses a hardcoded secondary/tertiary tiebreaker
+/// ending in `d.id ASC` to keep pagination and detail Prev/Next navigation stable.
 pub(crate) fn browse_sort_clause(sort_by: Option<&str>, sort_dir: Option<&str>) -> String {
     let direction = match sort_dir {
         Some(dir) if dir.eq_ignore_ascii_case("desc") => "DESC",
         _ => "ASC",
     };
 
-    let column = match sort_by {
-        Some(sort) if sort.eq_ignore_ascii_case("rating") => "COALESCE(d.rating, -1)",
-        Some(sort) if sort.eq_ignore_ascii_case("stitched") => "d.is_stitched",
-        // Groups by the directory path portion of `filepath` (stripping trailing filename)
-        // so designs within each folder are kept alphabetical by `filename ASC` as
-        // a secondary sort, regardless of whether folders are sorted ASC or DESC.
-        Some(sort) if sort.eq_ignore_ascii_case("folder") => {
-            "SUBSTR(d.filepath, 1, LENGTH(d.filepath) - LENGTH(d.filename)) COLLATE NOCASE"
-        }
-        Some(sort) if sort.eq_ignore_ascii_case("date_added") => "COALESCE(d.date_added, '')",
-        Some(sort) if sort.eq_ignore_ascii_case("date_updated") => {
-            "COALESCE(d.date_updated, d.date_added, '')"
-        }
-        // Default name sort: omit the redundant `d.filename COLLATE NOCASE ASC`
-        // tiebreaker so SQLite can walk `ix_designs_filename` directly without
-        // creating a temporary B-tree.
-        _ => return format!("d.filename COLLATE NOCASE {direction}, d.id ASC"),
-    };
-
-    format!("{column} {direction}, d.filename COLLATE NOCASE ASC, d.id ASC")
+    match sort_by {
+        // Rating -> Name (A-Z) -> Folder (A-Z) -> id
+        Some(sort) if sort.eq_ignore_ascii_case("rating") => format!(
+            "COALESCE(d.rating, -1) {direction}, d.filename COLLATE NOCASE ASC, {FOLDER_SORT_EXPR} ASC, d.id ASC"
+        ),
+        // Stitched -> Folder (A-Z) -> Name (A-Z) -> id
+        Some(sort) if sort.eq_ignore_ascii_case("stitched") => format!(
+            "d.is_stitched {direction}, {FOLDER_SORT_EXPR} ASC, d.filename COLLATE NOCASE ASC, d.id ASC"
+        ),
+        // Folder -> Name (A-Z) -> id (secondary sort stays A-Z even when folders are DESC)
+        Some(sort) if sort.eq_ignore_ascii_case("folder") => format!(
+            "{FOLDER_SORT_EXPR} {direction}, d.filename COLLATE NOCASE ASC, d.id ASC"
+        ),
+        // Date Added -> Folder (A-Z) -> Name (A-Z) -> id
+        Some(sort) if sort.eq_ignore_ascii_case("date_added") => format!(
+            "COALESCE(d.date_added, '') {direction}, {FOLDER_SORT_EXPR} ASC, d.filename COLLATE NOCASE ASC, d.id ASC"
+        ),
+        // Date Updated -> Folder (A-Z) -> Name (A-Z) -> id
+        Some(sort) if sort.eq_ignore_ascii_case("date_updated") => format!(
+            "COALESCE(d.date_updated, d.date_added, '') {direction}, {FOLDER_SORT_EXPR} ASC, d.filename COLLATE NOCASE ASC, d.id ASC"
+        ),
+        // Default Name sort: Name -> Folder (A-Z) -> id
+        _ => format!(
+            "d.filename COLLATE NOCASE {direction}, {FOLDER_SORT_EXPR} ASC, d.id ASC"
+        ),
+    }
 }
 
 /// Push the filter predicates shared by the COUNT, page-id, and aggregate

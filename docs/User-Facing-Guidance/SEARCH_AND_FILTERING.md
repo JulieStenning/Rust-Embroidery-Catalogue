@@ -42,12 +42,12 @@ Active filter criteria appear as chips beneath the search box. Click the **✕**
 
 Use the **Sort by** and **Direction** dropdowns in the top-right:
 
-- **Date Added**: Order by import date (newest or oldest first).
-- **Date Updated**: Order by recent edits, ratings, or tag changes.
-- **Folder**: Groups designs by their containing folder on disk. Within each folder, designs are always ordered alphabetically by filename.
-- **Name**: Alphabetical order by filename (A–Z or Z–A).
-- **Rating**: Star rating order.
-- **Stitched**: Stitched designs first.
+- **Date Added**: Order by import date (newest or oldest first), then by folder and filename (A–Z).
+- **Date Updated**: Order by recent edits, ratings, or tag changes, then by folder and filename (A–Z).
+- **Folder**: Groups designs by their containing folder on disk. Within each folder, designs are always ordered alphabetically by filename (A–Z).
+- **Name**: Alphabetical order by filename (A–Z or Z–A), breaking duplicate-name ties by folder (A–Z).
+- **Rating**: Star rating order, then by filename and folder (A–Z).
+- **Stitched**: Stitched or unstitched designs grouped together, then ordered by folder and filename (A–Z).
 
 ---
 

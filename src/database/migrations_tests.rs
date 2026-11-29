@@ -711,6 +711,8 @@ async fn run_migrations_creates_browse_sort_indexes() {
         "ix_designs_date_updated_desc",
         "ix_designs_folder_asc",
         "ix_designs_folder_desc",
+        "ix_designs_filename",
+        "ix_designs_filename_desc",
         "ix_designs_verification_flags",
         "ix_designs_rating_asc",
         "ix_designs_rating_desc",

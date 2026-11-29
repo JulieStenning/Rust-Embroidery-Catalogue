@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Database migration helpers using SQLx
-// Recompiled with 20261101000001_reclassify_alphabet_glyphs
+// Recompiled with 20261129000000_browse_secondary_sort_indexes
 use crate::error::AppError;
 use sha2::{Digest, Sha384};
 use std::borrow::Cow;

@@ -3684,6 +3684,187 @@ async fn browse_sort_by_folder_groups_by_directory_and_sorts_filename_asc() {
 }
 
 #[tokio::test]
+async fn browse_sort_secondary_tiebreakers_order_name_dates_rating_and_stitched() {
+    let pool = test_pool().await;
+    sqlx::query("DELETE FROM designs")
+        .execute(&pool)
+        .await
+        .expect("clear default seeded designs");
+
+    // Seed designs that tie on name, date_added, date_updated, rating, and is_stitched
+    // across distinct folders and filenames. Insert in deliberately unsorted order so
+    // id ASC alone would fail every assertion.
+    sqlx::query(
+        "INSERT INTO designs (filename, filepath, date_added, date_updated, rating, is_stitched) \
+         VALUES \
+            ('heart.pes', 'Zeta/heart.pes', '2026-06-01 10:00:00', '2026-06-02 10:00:00', 5, 1), \
+            ('heart.pes', 'Alpha/heart.pes', '2026-06-01 10:00:00', '2026-06-02 10:00:00', 5, 1), \
+            ('bear.pes', 'Beta/bear.pes', '2026-06-01 10:00:00', '2026-06-02 10:00:00', 5, 1), \
+            ('ant.pes', 'Beta/ant.pes', '2026-06-01 10:00:00', '2026-06-02 10:00:00', 5, 1), \
+            ('star.pes', 'Alpha/star.pes', '2026-06-01 10:00:00', '2026-06-02 10:00:00', 3, 0)",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed designs");
+
+    // 1. Name ASC: ant, bear, heart (Alpha before Zeta), star
+    let name_asc = get_designs_page_with_pool(
+        &pool,
+        Some(GetDesignsPayload {
+            sort_by: Some("name".to_string()),
+            sort_dir: Some("asc".to_string()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("name asc");
+    let paths: Vec<_> = name_asc.items.iter().map(|d| d.filepath.as_str()).collect();
+    assert_eq!(
+        paths,
+        vec![
+            "Beta/ant.pes",
+            "Beta/bear.pes",
+            "Alpha/heart.pes",
+            "Zeta/heart.pes",
+            "Alpha/star.pes",
+        ]
+    );
+
+    // 2. Name DESC: star, heart (still Alpha before Zeta!), bear, ant
+    let name_desc = get_designs_page_with_pool(
+        &pool,
+        Some(GetDesignsPayload {
+            sort_by: Some("name".to_string()),
+            sort_dir: Some("desc".to_string()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("name desc");
+    let paths: Vec<_> = name_desc
+        .items
+        .iter()
+        .map(|d| d.filepath.as_str())
+        .collect();
+    assert_eq!(
+        paths,
+        vec![
+            "Alpha/star.pes",
+            "Alpha/heart.pes",
+            "Zeta/heart.pes",
+            "Beta/bear.pes",
+            "Beta/ant.pes",
+        ]
+    );
+
+    // 3. Date Added (all tied) -> Folder ASC -> Name ASC
+    for dir in ["asc", "desc"] {
+        let res = get_designs_page_with_pool(
+            &pool,
+            Some(GetDesignsPayload {
+                sort_by: Some("date_added".to_string()),
+                sort_dir: Some(dir.to_string()),
+                ..Default::default()
+            }),
+        )
+        .await
+        .expect("date_added sort");
+        let paths: Vec<_> = res.items.iter().map(|d| d.filepath.as_str()).collect();
+        assert_eq!(
+            paths,
+            vec![
+                "Alpha/heart.pes",
+                "Alpha/star.pes",
+                "Beta/ant.pes",
+                "Beta/bear.pes",
+                "Zeta/heart.pes",
+            ],
+            "date_added {dir} should break ties by Folder ASC then Name ASC"
+        );
+    }
+
+    // 4. Date Updated (all tied) -> Folder ASC -> Name ASC
+    for dir in ["asc", "desc"] {
+        let res = get_designs_page_with_pool(
+            &pool,
+            Some(GetDesignsPayload {
+                sort_by: Some("date_updated".to_string()),
+                sort_dir: Some(dir.to_string()),
+                ..Default::default()
+            }),
+        )
+        .await
+        .expect("date_updated sort");
+        let paths: Vec<_> = res.items.iter().map(|d| d.filepath.as_str()).collect();
+        assert_eq!(
+            paths,
+            vec![
+                "Alpha/heart.pes",
+                "Alpha/star.pes",
+                "Beta/ant.pes",
+                "Beta/bear.pes",
+                "Zeta/heart.pes",
+            ],
+            "date_updated {dir} should break ties by Folder ASC then Name ASC"
+        );
+    }
+
+    // 5. Rating DESC: 5-star designs ordered by Name ASC -> Folder ASC, then 3-star
+    let rating_desc = get_designs_page_with_pool(
+        &pool,
+        Some(GetDesignsPayload {
+            sort_by: Some("rating".to_string()),
+            sort_dir: Some("desc".to_string()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("rating desc");
+    let paths: Vec<_> = rating_desc
+        .items
+        .iter()
+        .map(|d| d.filepath.as_str())
+        .collect();
+    assert_eq!(
+        paths,
+        vec![
+            "Beta/ant.pes",
+            "Beta/bear.pes",
+            "Alpha/heart.pes",
+            "Zeta/heart.pes",
+            "Alpha/star.pes",
+        ]
+    );
+
+    // 6. Stitched DESC: stitched (1) first grouped by Folder ASC -> Name ASC, then unstitched (0)
+    let stitched_desc = get_designs_page_with_pool(
+        &pool,
+        Some(GetDesignsPayload {
+            sort_by: Some("stitched".to_string()),
+            sort_dir: Some("desc".to_string()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("stitched desc");
+    let paths: Vec<_> = stitched_desc
+        .items
+        .iter()
+        .map(|d| d.filepath.as_str())
+        .collect();
+    assert_eq!(
+        paths,
+        vec![
+            "Alpha/heart.pes",
+            "Beta/ant.pes",
+            "Beta/bear.pes",
+            "Zeta/heart.pes",
+            "Alpha/star.pes",
+        ]
+    );
+}
+
+#[tokio::test]
 async fn oversized_non_pes_designs_do_not_produce_hoop_exceeded_preview_error() {
     let pool = test_pool().await;
 
@@ -4083,23 +4264,32 @@ async fn browse_query_plans_use_covering_indexes_without_table_scans_or_temp_btr
         rows.into_iter().map(|r| r.3).collect()
     }
 
-    // 1. Default name sort must NOT duplicate filename or create a temp B-tree.
+    // 1. Default name sort (ASC and DESC) must use covering filename indexes with no temp B-tree.
     let name_sort = super::browse_query::browse_sort_clause(None, None);
-    assert_eq!(name_sort, "d.filename COLLATE NOCASE ASC, d.id ASC");
-    let plan = explain_details(
-        &pool,
-        &format!("SELECT d.id FROM designs d ORDER BY {name_sort} LIMIT 50 OFFSET 0"),
-    )
-    .await;
-    let joined = plan.join(" | ");
-    assert!(
-        joined.contains("COVERING INDEX ix_designs_filename"),
-        "expected covering filename index, got: {joined}"
+    assert_eq!(
+        name_sort,
+        "d.filename COLLATE NOCASE ASC, SUBSTR(d.filepath, 1, LENGTH(d.filepath) - LENGTH(d.filename)) COLLATE NOCASE ASC, d.id ASC"
     );
-    assert!(
-        !joined.contains("TEMP B-TREE"),
-        "default name sort must not use TEMP B-TREE, got: {joined}"
-    );
+    for (dir, expected_idx) in [
+        ("asc", "ix_designs_filename"),
+        ("desc", "ix_designs_filename_desc"),
+    ] {
+        let dir_name_sort = super::browse_query::browse_sort_clause(Some("name"), Some(dir));
+        let plan = explain_details(
+            &pool,
+            &format!("SELECT d.id FROM designs d ORDER BY {dir_name_sort} LIMIT 50 OFFSET 0"),
+        )
+        .await;
+        let joined = plan.join(" | ");
+        assert!(
+            joined.contains(&format!("COVERING INDEX {expected_idx}")),
+            "expected covering index {expected_idx} for name {dir}, got: {joined}"
+        );
+        assert!(
+            !joined.contains("TEMP B-TREE"),
+            "name sort {dir} must not use TEMP B-TREE, got: {joined}"
+        );
+    }
 
     // 2. Folder sort ASC & DESC (including with unverified filter and folder-name text search)
     //    must use covering folder indexes with no table-heap lookups and no temp B-tree.
