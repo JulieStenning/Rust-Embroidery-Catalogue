@@ -616,3 +616,83 @@ fn test_analyze_alphabet_folder_subfont_package() {
 
     assert_eq!(result.other_files.len(), 0);
 }
+
+#[test]
+fn test_classify_glyph_name_plural_number_and_numeral_prefixes() {
+    // Space- and underscore-delimited plural number prefixes (e.g. JaneAustinFontJEF)
+    assert_eq!(
+        classify_glyph_name("Numbers 9 _5 Inch.jef"),
+        GlyphCategory::Digit9
+    );
+    assert_eq!(
+        classify_glyph_name("Numbers 9 1 Inch.jef"),
+        GlyphCategory::Digit9
+    );
+    assert_eq!(
+        classify_glyph_name("Numbers 0 _5 Inch.jef"),
+        GlyphCategory::OtherDigit('0')
+    );
+    assert_eq!(
+        classify_glyph_name("Numbers 8 3 Inch.jef"),
+        GlyphCategory::OtherDigit('8')
+    );
+    assert_eq!(classify_glyph_name("numbers_9.jef"), GlyphCategory::Digit9);
+    assert_eq!(
+        classify_glyph_name("numbers_0.jef"),
+        GlyphCategory::OtherDigit('0')
+    );
+    assert_eq!(classify_glyph_name("nums_9.pes"), GlyphCategory::Digit9);
+    assert_eq!(
+        classify_glyph_name("digits_4.pes"),
+        GlyphCategory::OtherDigit('4')
+    );
+    assert_eq!(classify_glyph_name("numeral_9.pes"), GlyphCategory::Digit9);
+    assert_eq!(
+        classify_glyph_name("numerals_2.pes"),
+        GlyphCategory::OtherDigit('2')
+    );
+}
+
+#[test]
+fn test_analyze_alphabet_folder_jane_austin_numbers_prefix() {
+    let mut files = Vec::new();
+    let sizes = ["_5 Inch", "1 Inch", "2 Inch", "3 Inch"];
+
+    for size in sizes {
+        files.push(format!("Upper A {}.jef", size));
+        files.push(format!("Lower a {}.jef", size));
+        files.push(format!("Bonus At {}.jef", size));
+        for digit in 0..=9 {
+            files.push(format!("Numbers {} {}.jef", digit, size));
+        }
+    }
+
+    let result = analyze_alphabet_folder(
+        "F:/MachineEmbroideryDesigns/Alphabets/Embroidery Super Deal/50JEFFonts/JaneAustinFontJEF",
+        &files,
+        false,
+        None,
+    );
+
+    assert!(result.is_alphabet);
+    // Per size: Upper A, Lower a, Bonus At, Numbers 9 = 4 samples * 4 sizes = 16
+    assert_eq!(result.sample_files.len(), 16);
+    assert!(result
+        .sample_files
+        .contains(&"Numbers 9 _5 Inch.jef".to_string()));
+    assert!(result
+        .sample_files
+        .contains(&"Numbers 9 3 Inch.jef".to_string()));
+
+    // Compressible: Numbers 0-8 (9 digits) * 4 sizes = 36
+    assert_eq!(result.compressible_files.len(), 36);
+    assert!(result
+        .compressible_files
+        .contains(&"Numbers 0 _5 Inch.jef".to_string()));
+    assert!(result
+        .compressible_files
+        .contains(&"Numbers 8 3 Inch.jef".to_string()));
+
+    // No numbers should fall through as NonGlyph other_files
+    assert_eq!(result.other_files.len(), 0);
+}

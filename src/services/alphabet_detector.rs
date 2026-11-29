@@ -403,7 +403,10 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
             has_explicit_lower = true;
             continue;
         }
-        if matches!(t_lower.as_str(), "number" | "num" | "digit") {
+        if matches!(
+            t_lower.as_str(),
+            "number" | "numbers" | "num" | "nums" | "digit" | "digits" | "numeral" | "numerals"
+        ) {
             has_explicit_number = true;
             continue;
         }
