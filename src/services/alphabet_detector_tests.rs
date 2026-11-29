@@ -696,3 +696,175 @@ fn test_analyze_alphabet_folder_jane_austin_numbers_prefix() {
     // No numbers should fall through as NonGlyph other_files
     assert_eq!(result.other_files.len(), 0);
 }
+
+#[test]
+fn test_classify_glyph_name_shorthand_case_glued_digits_and_glued_units() {
+    // Shorthand Up / Low (e.g. DisneylandFont)
+    assert_eq!(
+        classify_glyph_name("Disneyland Low A 1 Inch.jef"),
+        GlyphCategory::LowerA
+    );
+    assert_eq!(
+        classify_glyph_name("Disneyland Low B 2 Inch.jef"),
+        GlyphCategory::OtherLowerLetter('b')
+    );
+    assert_eq!(
+        classify_glyph_name("Disneyland Up A 1 Inch.jef"),
+        GlyphCategory::UpperA
+    );
+    assert_eq!(
+        classify_glyph_name("Disneyland Up X 2 Inch.jef"),
+        GlyphCategory::OtherUpperLetter('X')
+    );
+
+    // Concatenated Number<d> (e.g. Wavie)
+    assert_eq!(
+        classify_glyph_name("Number5 3 Inch.jef"),
+        GlyphCategory::OtherDigit('5')
+    );
+    assert_eq!(
+        classify_glyph_name("Number9 3 Inch.jef"),
+        GlyphCategory::Digit9
+    );
+    assert_eq!(
+        classify_glyph_name("Numbers0 1 Inch.jef"),
+        GlyphCategory::OtherDigit('0')
+    );
+
+    // Glued Inch<c> (e.g. LightSwitchFontJEF)
+    assert_eq!(
+        classify_glyph_name("Light Switch Font Alpha Upper  1 InchA.jef"),
+        GlyphCategory::UpperA
+    );
+    assert_eq!(
+        classify_glyph_name("Light Switch Font Alpha Upper  1 InchB.jef"),
+        GlyphCategory::OtherUpperLetter('B')
+    );
+    assert_eq!(
+        extract_size_key("Light Switch Font Alpha Upper  1 InchA.jef"),
+        Some("1inch".to_string())
+    );
+}
+
+#[test]
+fn test_analyze_alphabet_folder_karate_and_stitched_stem_clusters() {
+    // Karate: `<FontName> <Glyph> <Size> Inch.jef` without Font/Alpha/Number keyword
+    let mut karate_files = Vec::new();
+    for size in 1..=3 {
+        for ch in 'A'..='Z' {
+            karate_files.push(format!("Karate {} {} Inch.jef", ch, size));
+        }
+        for d in 0..=9 {
+            karate_files.push(format!("Karate {} {} Inch.jef", d, size));
+        }
+    }
+    let karate = analyze_alphabet_folder(
+        "F:/MachineEmbroideryDesigns/Alphabets/Embroidery Super Deal/FontDealIIJEF/JEF/Karate/JEF",
+        &karate_files,
+        false,
+        None,
+    );
+    assert!(karate.is_alphabet);
+    // Samples: A (3 sizes) + 9 (3 sizes) = 6
+    assert_eq!(karate.sample_files.len(), 6);
+    assert!(karate
+        .sample_files
+        .contains(&"Karate A 1 Inch.jef".to_string()));
+    assert!(karate
+        .sample_files
+        .contains(&"Karate 9 3 Inch.jef".to_string()));
+    // Compressible: B-Z (25 * 3 = 75) + 0-8 (9 * 3 = 27) = 102
+    assert_eq!(karate.compressible_files.len(), 102);
+    assert_eq!(karate.other_files.len(), 0);
+
+    // Circus Carnival: `<Glyph> Stitched 5_5 Inch.jef`
+    let mut circus_files = Vec::new();
+    for ch in 'A'..='Z' {
+        circus_files.push(format!("{} Stitched 5_5 Inch.jef", ch));
+    }
+    for d in 0..=9 {
+        circus_files.push(format!("{} Stitched 5_5 Inch.jef", d));
+    }
+    let circus = analyze_alphabet_folder(
+        "F:/MachineEmbroideryDesigns/Alphabets/Embroidery Super Deal/5 Letters & Numbers Pack JEF/Circus Carnival Alphabet & NumbersJEF",
+        &circus_files,
+        false,
+        None,
+    );
+    assert!(circus.is_alphabet);
+    assert_eq!(circus.sample_files.len(), 2);
+    assert!(circus
+        .sample_files
+        .contains(&"A Stitched 5_5 Inch.jef".to_string()));
+    assert!(circus
+        .sample_files
+        .contains(&"9 Stitched 5_5 Inch.jef".to_string()));
+    assert_eq!(circus.compressible_files.len(), 34);
+    assert_eq!(circus.other_files.len(), 0);
+}
+
+#[test]
+fn test_analyze_alphabet_folder_monogram_mega_pack_and_glued_hoop() {
+    // Hat And Stache: `Hat And Stache 4x4 Hoopa.jef` .. `Hoopz.jef`
+    let mut hat_files = Vec::new();
+    for hoop in ["4x4", "5x7", "6x10"] {
+        for ch in 'a'..='z' {
+            hat_files.push(format!("Hat And Stache {} Hoop{}.jef", hoop, ch));
+        }
+    }
+    let hat = analyze_alphabet_folder(
+        "F:/MachineEmbroideryDesigns/Embroidery Super Deal/MonogramMegaPackJEF/MonogramMegaPackJEF/06 Hat And Stache JEF",
+        &hat_files,
+        false,
+        None,
+    );
+    assert!(hat.is_alphabet);
+    assert_eq!(hat.sample_files.len(), 3);
+    assert!(hat
+        .sample_files
+        .contains(&"Hat And Stache 4x4 Hoopa.jef".to_string()));
+    assert_eq!(hat.compressible_files.len(), 75);
+    assert_eq!(hat.other_files.len(), 0);
+
+    // Plane Alpha: `Plane 4x4 Hoop A.jef` .. `Z.jef`
+    let mut plane_files = Vec::new();
+    for hoop in ["4x4", "5x7", "6x10"] {
+        for ch in 'A'..='Z' {
+            plane_files.push(format!("Plane {} Hoop {}.jef", hoop, ch));
+        }
+    }
+    let plane = analyze_alphabet_folder(
+        "F:/MachineEmbroideryDesigns/Embroidery Super Deal/MonogramMegaPackJEF/MonogramMegaPackJEF/08 Airplane Alpha JEF",
+        &plane_files,
+        false,
+        None,
+    );
+    assert!(plane.is_alphabet);
+    assert_eq!(plane.sample_files.len(), 3);
+    assert_eq!(plane.compressible_files.len(), 75);
+    assert_eq!(plane.other_files.len(), 0);
+}
+
+#[test]
+fn test_numbered_monogram_frames_are_not_compressed_as_alphabet() {
+    let mut frame_files = Vec::new();
+    for frame_num in 1..=15 {
+        for size in ["2_5", "3", "3_5", "4"] {
+            frame_files.push(format!(
+                "Easter Monogram Frame {} Stitched {} Inch.jef",
+                frame_num, size
+            ));
+        }
+    }
+
+    let result = analyze_alphabet_folder(
+        "F:/MachineEmbroideryDesigns/Embroidery Super Deal/Easter-Monogram-Frames-JEF-89r4an/Easter Monogram Frames JEF",
+        &frame_files,
+        false,
+        None,
+    );
+
+    assert!(!result.is_alphabet);
+    assert_eq!(result.sample_files.len(), 60);
+    assert_eq!(result.compressible_files.len(), 0);
+}

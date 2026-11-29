@@ -8,7 +8,7 @@
 //! and all punctuation/symbol glyphs) versus compressible variants (B–Z, b–z, 0–8).
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 /// Punctuation and symbol tokens commonly found in embroidery font filenames.
@@ -169,6 +169,8 @@ fn is_combined_dimension(t: &str) -> bool {
     if t.contains('x') {
         let parts: Vec<&str> = t.split('x').collect();
         return parts.len() == 2
+            && !parts[0].is_empty()
+            && !parts[1].is_empty()
             && parts[0].chars().all(|c| c.is_ascii_digit())
             && parts[1].chars().all(|c| c.is_ascii_digit());
     }
@@ -185,6 +187,49 @@ fn is_combined_dimension(t: &str) -> bool {
 
 fn token_is_numeric(token: &str) -> bool {
     !token.is_empty() && token.chars().all(|c| c.is_ascii_digit() || c == '.')
+}
+
+/// Splits tokens where a dimension unit (`Inch` or `Hoop`) is immediately preceded by a
+/// numeric/dimension token and has a single ASCII letter glyph glued to its end
+/// (e.g. `1 InchA` -> `1`, `Inch`, `A`; `4x4 Hoopa` -> `4x4`, `Hoop`, `a`).
+fn expand_glued_unit_glyph_tokens<'a>(raw_tokens: &[&'a str]) -> Vec<&'a str> {
+    let mut expanded = Vec::with_capacity(raw_tokens.len());
+    for (i, &token) in raw_tokens.iter().enumerate() {
+        let prev_is_size = i >= 1
+            && (token_is_numeric(raw_tokens[i - 1])
+                || is_combined_dimension(&raw_tokens[i - 1].to_ascii_lowercase()));
+
+        if prev_is_size && token.len() == 5 && token.is_ascii() {
+            let prefix = &token[..4];
+            let suffix = &token[4..];
+            if (prefix.eq_ignore_ascii_case("inch") || prefix.eq_ignore_ascii_case("hoop"))
+                && suffix.as_bytes()[0].is_ascii_alphabetic()
+            {
+                expanded.push(prefix);
+                expanded.push(suffix);
+                continue;
+            }
+        }
+        expanded.push(token);
+    }
+    expanded
+}
+
+/// Extracts a single trailing digit from concatenated number indicators
+/// such as `Number5`, `Numbers9`, `Num0`, or `Digit4`.
+fn extract_glued_digit(t_lower: &str) -> Option<char> {
+    const PREFIXES: &[&str] = &["numbers", "number", "nums", "num", "digits", "digit"];
+    for prefix in PREFIXES {
+        if let Some(rest) = t_lower.strip_prefix(prefix) {
+            if rest.len() == 1 {
+                let ch = rest.as_bytes()[0] as char;
+                if ch.is_ascii_digit() {
+                    return Some(ch);
+                }
+            }
+        }
+    }
+    None
 }
 
 fn normalize_stem_delimiters(stem: &str) -> String {
@@ -288,10 +333,11 @@ pub fn extract_size_key(text: &str) -> Option<String> {
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or(text);
     let normalized = normalize_stem_delimiters(stem);
     let lower = normalized.to_ascii_lowercase();
-    let tokens: Vec<&str> = lower
+    let raw_tokens: Vec<&str> = lower
         .split(['_', '-', ' ', '(', ')'])
         .filter(|s| !s.is_empty())
         .collect();
+    let tokens = expand_glued_unit_glyph_tokens(&raw_tokens);
 
     for (i, &token) in tokens.iter().enumerate() {
         if matches!(token, "in" | "inch" | "inches" | "mm" | "cm") {
@@ -354,7 +400,7 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
         }
     }
 
-    // Split stem into tokens and strip dimension tokens
+    // Split stem into tokens, expand glued unit+glyph suffixes, and strip dimension tokens
     let raw_tokens: Vec<&str> = norm_stem
         .split(['_', '-', ' '])
         .filter(|s| !s.is_empty())
@@ -364,8 +410,9 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
         return GlyphCategory::NonGlyph;
     }
 
-    let dim_mask = identify_dimension_indices(&raw_tokens);
-    let tokens: Vec<&str> = raw_tokens
+    let expanded_tokens = expand_glued_unit_glyph_tokens(&raw_tokens);
+    let dim_mask = identify_dimension_indices(&expanded_tokens);
+    let tokens: Vec<&str> = expanded_tokens
         .iter()
         .enumerate()
         .filter(|(idx, _)| !dim_mask[*idx])
@@ -394,12 +441,15 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
         let t_lower = token.to_ascii_lowercase();
         if matches!(
             t_lower.as_str(),
-            "upper" | "uppercase" | "caps" | "cap" | "uc"
+            "upper" | "uppercase" | "caps" | "cap" | "uc" | "up"
         ) {
             has_explicit_upper = true;
             continue;
         }
-        if matches!(t_lower.as_str(), "lower" | "lowercase" | "small" | "lc") {
+        if matches!(
+            t_lower.as_str(),
+            "lower" | "lowercase" | "small" | "lc" | "low"
+        ) {
             has_explicit_lower = true;
             continue;
         }
@@ -446,6 +496,9 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
                 } else {
                     has_explicit_lower = true;
                 }
+            } else if let Some(d) = extract_glued_digit(&t_lower) {
+                detected_digit = Some(d);
+                has_explicit_number = true;
             } else {
                 descriptive_word_count += 1;
             }
@@ -510,6 +563,88 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
     GlyphCategory::NonGlyph
 }
 
+/// Minimum number of distinct single letters sharing a descriptive stem within a folder
+/// before promoting that stem's `NonGlyph` files to alphabet glyphs.
+const MIN_STEM_CLUSTER_LETTERS: usize = 10;
+
+#[derive(Debug, Clone, Copy)]
+enum StemCandidate {
+    Letter(char),
+    Digit(char),
+    MultiDigitNumber,
+}
+
+/// Extracts a `(descriptive_stem, candidate)` pair from a filename when stripping
+/// dimension tokens leaves a descriptive stem plus a single letter, single digit,
+/// or multi-digit design number.
+fn extract_stem_cluster_candidate(filename: &str) -> Option<(String, StemCandidate)> {
+    let stem = Path::new(filename).file_stem().and_then(|s| s.to_str())?;
+    let norm_stem = normalize_stem_delimiters(stem);
+    let raw_tokens: Vec<&str> = norm_stem
+        .split(['_', '-', ' '])
+        .filter(|s| !s.is_empty())
+        .collect();
+    if raw_tokens.is_empty() {
+        return None;
+    }
+
+    let expanded = expand_glued_unit_glyph_tokens(&raw_tokens);
+    let dim_mask = identify_dimension_indices(&expanded);
+    let tokens: Vec<&str> = expanded
+        .iter()
+        .enumerate()
+        .filter(|(idx, _)| !dim_mask[*idx])
+        .map(|(_, &t)| t)
+        .collect();
+
+    if tokens.len() < 2 {
+        return None;
+    }
+
+    let mut single_letter: Option<char> = None;
+    let mut single_digit: Option<char> = None;
+    let mut multi_digit_count = 0usize;
+    let mut letter_count = 0usize;
+    let mut digit_count = 0usize;
+    let mut stem_parts: Vec<String> = Vec::new();
+
+    for &t in &tokens {
+        if t.len() == 1 {
+            let ch = t.chars().next().unwrap();
+            if ch.is_ascii_alphabetic() {
+                single_letter = Some(ch);
+                letter_count += 1;
+                continue;
+            } else if ch.is_ascii_digit() {
+                single_digit = Some(ch);
+                digit_count += 1;
+                continue;
+            }
+        } else if t.chars().all(|c| c.is_ascii_digit()) {
+            multi_digit_count += 1;
+            continue;
+        }
+        stem_parts.push(t.to_ascii_lowercase());
+    }
+
+    if stem_parts.is_empty() {
+        return None;
+    }
+    let stem_key = stem_parts.join(" ");
+
+    if letter_count == 1 && digit_count == 0 && multi_digit_count == 0 {
+        return Some((stem_key, StemCandidate::Letter(single_letter.unwrap())));
+    }
+    if digit_count == 1 && letter_count == 0 && multi_digit_count == 0 {
+        return Some((stem_key, StemCandidate::Digit(single_digit.unwrap())));
+    }
+    if multi_digit_count == 1 && letter_count == 0 && digit_count == 0 {
+        return Some((stem_key, StemCandidate::MultiDigitNumber));
+    }
+
+    None
+}
+
 /// Evaluates a collection of scanned files belonging to a folder to determine if it is an alphabet set,
 /// grouping files into preview samples versus compressible files per detected size.
 pub fn analyze_alphabet_folder(
@@ -541,27 +676,106 @@ pub fn analyze_alphabet_folder(
         reasons.push("Filenames contain alphabet/font keyword".to_string());
     }
 
-    // Map files by detected size key: size_key -> Vec<(file_path, GlyphCategory)>
-    let mut by_size: HashMap<Option<String>, Vec<(String, GlyphCategory)>> = HashMap::new();
+    // First pass: per-file classification
+    let mut classified: Vec<(String, String, Option<String>, GlyphCategory)> =
+        Vec::with_capacity(file_paths.len());
     let mut glyph_count = 0usize;
 
     for path_str in file_paths {
         let filename = Path::new(path_str)
             .file_name()
             .and_then(|n| n.to_str())
-            .unwrap_or(path_str);
+            .unwrap_or(path_str)
+            .to_string();
 
-        let category = classify_glyph_name(filename);
-        let size_key = extract_size_key(filename).or_else(|| extract_size_key(folder_path));
+        let category = classify_glyph_name(&filename);
+        let size_key = extract_size_key(&filename).or_else(|| extract_size_key(folder_path));
 
         if category != GlyphCategory::NonGlyph {
             glyph_count += 1;
         }
 
+        classified.push((path_str.clone(), filename, size_key, category));
+    }
+
+    // Second pass: folder-level stem-cluster promotion for NonGlyph files that share
+    // a common descriptive stem across a full/broad alphabet sequence (e.g. `Karate A..Z`,
+    // `Plane 4x4 Hoop A..Z`, `A..Z Stitched 5_5 Inch`).
+    let mut stem_letters: HashMap<String, HashSet<char>> = HashMap::new();
+    let mut stem_has_multi_digit: HashSet<String> = HashSet::new();
+    let mut candidates: Vec<Option<(String, StemCandidate)>> = Vec::with_capacity(classified.len());
+
+    for (_, filename, _, category) in &classified {
+        if *category == GlyphCategory::NonGlyph {
+            let cand = extract_stem_cluster_candidate(filename);
+            if let Some((ref stem_key, sc)) = cand {
+                match sc {
+                    StemCandidate::Letter(ch) => {
+                        stem_letters
+                            .entry(stem_key.clone())
+                            .or_default()
+                            .insert(ch.to_ascii_lowercase());
+                    }
+                    StemCandidate::MultiDigitNumber => {
+                        stem_has_multi_digit.insert(stem_key.clone());
+                    }
+                    StemCandidate::Digit(_) => {}
+                }
+            }
+            candidates.push(cand);
+        } else {
+            candidates.push(None);
+        }
+    }
+
+    let confirmed_stems: HashSet<String> = stem_letters
+        .into_iter()
+        .filter(|(_, letters)| letters.len() >= MIN_STEM_CLUSTER_LETTERS)
+        .map(|(stem, _)| stem)
+        .collect();
+
+    if !confirmed_stems.is_empty() {
+        for (entry, cand) in classified.iter_mut().zip(candidates.into_iter()) {
+            if let Some((stem_key, sc)) = cand {
+                if !confirmed_stems.contains(&stem_key) {
+                    continue;
+                }
+                match sc {
+                    StemCandidate::Letter(ch) => {
+                        entry.3 = if ch.is_ascii_lowercase() {
+                            if ch == 'a' {
+                                GlyphCategory::LowerA
+                            } else {
+                                GlyphCategory::OtherLowerLetter(ch)
+                            }
+                        } else if ch == 'A' {
+                            GlyphCategory::UpperA
+                        } else {
+                            GlyphCategory::OtherUpperLetter(ch)
+                        };
+                        glyph_count += 1;
+                    }
+                    StemCandidate::Digit(d) if !stem_has_multi_digit.contains(&stem_key) => {
+                        entry.3 = if d == '9' {
+                            GlyphCategory::Digit9
+                        } else {
+                            GlyphCategory::OtherDigit(d)
+                        };
+                        glyph_count += 1;
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    // Group files by detected size key: size_key -> Vec<(file_path, GlyphCategory)>
+    let mut by_size: HashMap<Option<String>, Vec<(String, GlyphCategory)>> = HashMap::new();
+    for (path_str, _, size_key, category) in classified {
         by_size
             .entry(size_key)
             .or_default()
-            .push((path_str.clone(), category));
+            .push((path_str, category));
     }
 
     let total_embroidery_files = file_paths.len();
