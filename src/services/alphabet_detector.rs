@@ -430,6 +430,8 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
 
     let mut has_explicit_upper = false;
     let mut has_explicit_lower = false;
+    let mut has_case_hint_upper = false;
+    let mut has_case_hint_lower = false;
     let mut has_explicit_number = false;
     let mut has_font_keyword = false;
     let mut has_punctuation_token = false;
@@ -441,16 +443,26 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
         let t_lower = token.to_ascii_lowercase();
         if matches!(
             t_lower.as_str(),
-            "upper" | "uppercase" | "caps" | "cap" | "uc" | "up"
+            "upper" | "uppercase" | "caps" | "cap" | "uc"
         ) {
             has_explicit_upper = true;
             continue;
         }
-        if matches!(
-            t_lower.as_str(),
-            "lower" | "lowercase" | "small" | "lc" | "low"
-        ) {
+        if matches!(t_lower.as_str(), "lower" | "lowercase" | "small" | "lc") {
             has_explicit_lower = true;
+            continue;
+        }
+        // Shorthand `up` / `low` are everyday words and must not by themselves qualify
+        // a file as an alphabet glyph; record them only as case hints alongside an
+        // explicit font keyword (or let the folder-level stem-cluster pass handle them).
+        if t_lower == "up" {
+            has_case_hint_upper = true;
+            descriptive_word_count += 1;
+            continue;
+        }
+        if t_lower == "low" {
+            has_case_hint_lower = true;
+            descriptive_word_count += 1;
             continue;
         }
         if matches!(
@@ -520,9 +532,11 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
             return GlyphCategory::NonGlyph;
         }
 
-        let is_lower = if has_explicit_lower && !has_explicit_upper {
+        let effective_lower = has_explicit_lower || has_case_hint_lower;
+        let effective_upper = has_explicit_upper || has_case_hint_upper;
+        let is_lower = if effective_lower && !effective_upper {
             true
-        } else if has_explicit_upper && !has_explicit_lower {
+        } else if effective_upper && !effective_lower {
             false
         } else {
             ch.is_ascii_lowercase()
@@ -742,16 +756,33 @@ pub fn analyze_alphabet_folder(
                 }
                 match sc {
                     StemCandidate::Letter(ch) => {
-                        entry.3 = if ch.is_ascii_lowercase() {
-                            if ch == 'a' {
+                        let stem_has_lower = stem_key
+                            .split_whitespace()
+                            .any(|w| matches!(w, "low" | "lower" | "lowercase" | "lc"));
+                        let stem_has_upper = stem_key
+                            .split_whitespace()
+                            .any(|w| matches!(w, "up" | "upper" | "uppercase" | "uc"));
+                        let is_lower = if stem_has_lower && !stem_has_upper {
+                            true
+                        } else if stem_has_upper && !stem_has_lower {
+                            false
+                        } else {
+                            ch.is_ascii_lowercase()
+                        };
+                        entry.3 = if is_lower {
+                            let lower_ch = ch.to_ascii_lowercase();
+                            if lower_ch == 'a' {
                                 GlyphCategory::LowerA
                             } else {
-                                GlyphCategory::OtherLowerLetter(ch)
+                                GlyphCategory::OtherLowerLetter(lower_ch)
                             }
-                        } else if ch == 'A' {
-                            GlyphCategory::UpperA
                         } else {
-                            GlyphCategory::OtherUpperLetter(ch)
+                            let upper_ch = ch.to_ascii_uppercase();
+                            if upper_ch == 'A' {
+                                GlyphCategory::UpperA
+                            } else {
+                                GlyphCategory::OtherUpperLetter(upper_ch)
+                            }
                         };
                         glyph_count += 1;
                     }

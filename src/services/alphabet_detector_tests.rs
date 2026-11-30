@@ -699,22 +699,36 @@ fn test_analyze_alphabet_folder_jane_austin_numbers_prefix() {
 
 #[test]
 fn test_classify_glyph_name_shorthand_case_glued_digits_and_glued_units() {
-    // Shorthand Up / Low (e.g. DisneylandFont)
+    // Shorthand Up / Low must NOT trigger glyph classification on standalone non-font filenames
+    assert_eq!(
+        classify_glyph_name("Cheer Up A Friend 4 Inch.pes"),
+        GlyphCategory::NonGlyph
+    );
+    assert_eq!(
+        classify_glyph_name("Low A Frame 5x7.pes"),
+        GlyphCategory::NonGlyph
+    );
     assert_eq!(
         classify_glyph_name("Disneyland Low A 1 Inch.jef"),
-        GlyphCategory::LowerA
-    );
-    assert_eq!(
-        classify_glyph_name("Disneyland Low B 2 Inch.jef"),
-        GlyphCategory::OtherLowerLetter('b')
-    );
-    assert_eq!(
-        classify_glyph_name("Disneyland Up A 1 Inch.jef"),
-        GlyphCategory::UpperA
+        GlyphCategory::NonGlyph
     );
     assert_eq!(
         classify_glyph_name("Disneyland Up X 2 Inch.jef"),
-        GlyphCategory::OtherUpperLetter('X')
+        GlyphCategory::NonGlyph
+    );
+
+    // Shorthand Up / Low DO act as case hints when paired with an explicit font keyword
+    assert_eq!(
+        classify_glyph_name("Potter Font Low A 1 Inch.jef"),
+        GlyphCategory::LowerA
+    );
+    assert_eq!(
+        classify_glyph_name("Potter Font Up A 1 Inch.jef"),
+        GlyphCategory::UpperA
+    );
+    assert_eq!(
+        classify_glyph_name("Alice Font Low B 2 Inch Fill.jef"),
+        GlyphCategory::OtherLowerLetter('b')
     );
 
     // Concatenated Number<d> (e.g. Wavie)
@@ -744,6 +758,55 @@ fn test_classify_glyph_name_shorthand_case_glued_digits_and_glued_units() {
         extract_size_key("Light Switch Font Alpha Upper  1 InchA.jef"),
         Some("1inch".to_string())
     );
+}
+
+#[test]
+fn test_analyze_alphabet_folder_disneyland_low_and_up_clusters() {
+    let mut files = Vec::new();
+    for size in 1..=3 {
+        for ch in 'A'..='Z' {
+            files.push(format!("Disneyland Low {} {} Inch.jef", ch, size));
+            files.push(format!("Disneyland Up {} {} Inch.jef", ch, size));
+        }
+        for d in 0..=9 {
+            files.push(format!("Disneyland Numbers {} {} Inch.jef", d, size));
+        }
+    }
+    files.push("Disneyland Bonus At 1 Inch.jef".to_string());
+    files.push("Disneyland Bonus At 2 Inch.jef".to_string());
+
+    let result = analyze_alphabet_folder(
+        "F:/MachineEmbroideryDesigns/Alphabets/Embroidery Super Deal/FontDealIIJEF/JEF/DisneylandFont/JEF",
+        &files,
+        false,
+        None,
+    );
+
+    assert!(result.is_alphabet);
+    // Samples: Low A (3) + Up A (3) + Numbers 9 (3) + Bonus At (2) = 11
+    assert_eq!(result.sample_files.len(), 11);
+    assert!(result
+        .sample_files
+        .contains(&"Disneyland Low A 1 Inch.jef".to_string()));
+    assert!(result
+        .sample_files
+        .contains(&"Disneyland Up A 1 Inch.jef".to_string()));
+    assert!(result
+        .sample_files
+        .contains(&"Disneyland Numbers 9 3 Inch.jef".to_string()));
+
+    // Compressible: Low B-Z (75) + Up B-Z (75) + Numbers 0-8 (27) = 177
+    assert_eq!(result.compressible_files.len(), 177);
+    assert!(result
+        .compressible_files
+        .contains(&"Disneyland Low B 1 Inch.jef".to_string()));
+    assert!(result
+        .compressible_files
+        .contains(&"Disneyland Up X 2 Inch.jef".to_string()));
+    assert!(result
+        .compressible_files
+        .contains(&"Disneyland Numbers 0 1 Inch.jef".to_string()));
+    assert_eq!(result.other_files.len(), 0);
 }
 
 #[test]
