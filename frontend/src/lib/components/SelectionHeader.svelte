@@ -10,6 +10,9 @@
     onToggleSelectAllPage: (checked: boolean) => void;
     busyActive?: boolean;
     isSearching?: boolean;
+    pageSize?: number;
+    pageSizeOptions?: readonly number[];
+    onPageSizeChange?: (pageSize: number) => void;
   }
 
   let {
@@ -20,11 +23,14 @@
     onToggleSelectAllPage,
     busyActive = false,
     isSearching = false,
+    pageSize = 50,
+    pageSizeOptions = [50, 100, 150, 200],
+    onPageSizeChange,
   }: Props = $props();
 </script>
 
 <div
-  class="selection-header flex flex-wrap items-center gap-4 py-3 px-4 bg-[var(--surface-card-subtle)] border-b border-[var(--border-default)]"
+  class="selection-header flex flex-wrap items-center justify-between gap-4 py-3 px-4 bg-[var(--surface-card-subtle)] border-b border-[var(--border-default)]"
 >
   <div class="flex flex-wrap items-center gap-3">
     {#if isSearching}
@@ -69,4 +75,23 @@
       Select all on page
     </label>
   </div>
+
+  {#if onPageSizeChange}
+    <label class="flex items-center gap-2 text-sm font-medium text-[var(--text-secondary)]">
+      <span>Designs per page</span>
+      <select
+        data-testid="browse-page-size-select"
+        aria-label="Designs per page"
+        class="rounded border border-[var(--border-default)] bg-[var(--surface-input)] px-2 py-1 text-sm text-[var(--text-primary)] focus:border-[var(--border-focus)] focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+        value={String(pageSize)}
+        onchange={(e: Event) =>
+          onPageSizeChange?.(Number((e.currentTarget as HTMLSelectElement).value))}
+        disabled={busyActive || isSearching}
+      >
+        {#each pageSizeOptions as option (option)}
+          <option value={String(option)}>{option}</option>
+        {/each}
+      </select>
+    </label>
+  {/if}
 </div>

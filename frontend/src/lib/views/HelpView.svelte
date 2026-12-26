@@ -98,8 +98,10 @@
         </li>
         <li>
           <strong>Fast tag verification:</strong> Search with <em>Unverified only</em> ticked to
-          cluster similar designs, select a batch, and use <strong>Choose tags...</strong> to verify tags
-          in bulk. You can drag the tag window by its title bar to inspect thumbnails underneath.
+          cluster similar designs, adjust <em>Designs per page</em> (50 to 200) to show larger
+          groups at once, select a batch, and use <strong>Choose tags...</strong> to verify tags in bulk.
+          Your last page-size choice is remembered automatically, and you can drag the tag window by its
+          title bar to inspect thumbnails underneath.
         </li>
       </ul>
       <div

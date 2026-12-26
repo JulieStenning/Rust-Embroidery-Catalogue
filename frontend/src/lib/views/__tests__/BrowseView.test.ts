@@ -1552,26 +1552,23 @@ describe("BrowseView", () => {
       expect(screen.queryByText("1 design selected")).not.toBeInTheDocument();
     });
 
-    it("enforces the BROWSE_BULK_DELETE_MAX cap of 50", async () => {
-      // 60 designs (more than the cap of 50) to test the cap on select-all.
-      const many = Array.from({ length: 60 }, (_, i) =>
+    it("enforces the BROWSE_BULK_DELETE_MAX cap of 200", async () => {
+      // 205 designs (more than the cap of 200) to test the cap on select-all.
+      const many = Array.from({ length: 205 }, (_, i) =>
         design({ id: i + 1, filename: `design-${i + 1}.pes` })
       );
       adapterMocks.getBrowseDesigns.mockResolvedValue(listResponse(many));
 
       renderBrowse({});
 
-      // Wait for pagination & selection to appear.
       await waitFor(() => {
-        expect(screen.getByText("Select all on page")).toBeInTheDocument();
+        expect(screen.getByTestId("select-all-page-checkbox")).toBeInTheDocument();
       });
 
-      // Click "Select all on page".
       const allCheckbox = screen.getByTestId("select-all-page-checkbox") as HTMLInputElement;
       await fireEvent.click(allCheckbox);
 
-      // The cap is 50 - but with only ~40 on page, all of them selected.
-      expect(screen.getByText(/designs selected/)).toBeInTheDocument();
+      expect(screen.getByText("200 designs selected")).toBeInTheDocument();
     });
 
     it("clears selection via the 'Clear selection' button", async () => {
@@ -1634,6 +1631,82 @@ describe("BrowseView", () => {
       await fireEvent.click(allCheckbox);
 
       expect(screen.getByText("2 designs selected")).toBeInTheDocument();
+    });
+
+    it("renders and synchronises bottom 'Select all on page' checkbox with SelectionHeader", async () => {
+      adapterMocks.getBrowseDesigns.mockResolvedValue({
+        ...listResponse([
+          design({ id: 1, filename: "rose.pes" }),
+          design({ id: 2, filename: "leaf.pes" }),
+        ]),
+        total: 80,
+        total_pages: 2,
+        page: 1,
+      });
+
+      renderBrowse();
+
+      await screen.findByText("rose.pes");
+
+      const topCheckbox = screen.getByTestId("select-all-page-checkbox") as HTMLInputElement;
+      const bottomCheckbox = screen.getByTestId(
+        "browse-bottom-select-all-checkbox"
+      ) as HTMLInputElement;
+      expect(bottomCheckbox.checked).toBe(false);
+
+      // Checking bottom checkbox selects all on page and syncs top checkbox.
+      await fireEvent.click(bottomCheckbox);
+      expect(screen.getByText("2 designs selected")).toBeInTheDocument();
+      expect(bottomCheckbox.checked).toBe(true);
+      expect(topCheckbox.checked).toBe(true);
+
+      // Unchecking bottom checkbox clears selection and syncs top checkbox.
+      await fireEvent.click(bottomCheckbox);
+      expect(screen.queryByText("2 designs selected")).not.toBeInTheDocument();
+      expect(bottomCheckbox.checked).toBe(false);
+      expect(topCheckbox.checked).toBe(false);
+
+      // Checking top checkbox syncs bottom checkbox.
+      await fireEvent.click(topCheckbox);
+      expect(bottomCheckbox.checked).toBe(true);
+    });
+
+    it("renders bottom 'Select all on page' on single-page results and hides it when empty", async () => {
+      adapterMocks.getBrowseDesigns.mockResolvedValue(
+        listResponse([design({ id: 1, filename: "rose.pes" })])
+      );
+
+      const { unmount } = renderBrowse();
+      await screen.findByText("rose.pes");
+      expect(screen.getByTestId("browse-bottom-select-all-checkbox")).toBeInTheDocument();
+      unmount();
+
+      browseSessionStore.clear();
+      adapterMocks.getBrowseDesigns.mockResolvedValue(listResponse([]));
+      renderBrowse();
+      await waitFor(() => {
+        expect(screen.queryByTestId("browse-bottom-select-all-checkbox")).not.toBeInTheDocument();
+      });
+    });
+
+    it("enforces the 200-design cap via bottom 'Select all on page' checkbox", async () => {
+      const many = Array.from({ length: 205 }, (_, i) =>
+        design({ id: i + 1, filename: `design-${i + 1}.pes` })
+      );
+      adapterMocks.getBrowseDesigns.mockResolvedValue(listResponse(many));
+
+      renderBrowse({});
+
+      await waitFor(() => {
+        expect(screen.getByTestId("browse-bottom-select-all-checkbox")).toBeInTheDocument();
+      });
+
+      const bottomCheckbox = screen.getByTestId(
+        "browse-bottom-select-all-checkbox"
+      ) as HTMLInputElement;
+      await fireEvent.click(bottomCheckbox);
+
+      expect(screen.getByText("200 designs selected")).toBeInTheDocument();
     });
 
     it("cleanup removes stale selected IDs when items are re-loaded", async () => {
@@ -3328,6 +3401,86 @@ describe("BrowseView", () => {
       expect(await screen.findByText("after-invalidation.pes")).toBeInTheDocument();
       expect(adapterMocks.getBrowseDesigns).toHaveBeenCalledTimes(2);
       expect(get(browseSessionStore).filters.q).toBe("floral");
+    });
+  });
+
+  describe("designs per page & chunked preview loading", () => {
+    it("defaults to 50 and falls back to 50 when localStorage has an invalid value", async () => {
+      window.localStorage.setItem("embroidery_catalogue_browse_page_size", "999");
+      adapterMocks.getBrowseDesigns.mockResolvedValue(
+        listResponse([design({ id: 1, filename: "rose.pes" })])
+      );
+
+      renderBrowse();
+      await screen.findByText("rose.pes");
+
+      expect(adapterMocks.getBrowseDesigns).toHaveBeenCalledWith(
+        expect.objectContaining({ page_size: 50 })
+      );
+      const select = screen.getByTestId("browse-page-size-select") as HTMLSelectElement;
+      expect(select.value).toBe("50");
+    });
+
+    it("hydrates the saved page size from localStorage on mount", async () => {
+      window.localStorage.setItem("embroidery_catalogue_browse_page_size", "150");
+      adapterMocks.getBrowseDesigns.mockResolvedValue(
+        listResponse([design({ id: 1, filename: "rose.pes" })])
+      );
+
+      renderBrowse();
+      await screen.findByText("rose.pes");
+
+      expect(adapterMocks.getBrowseDesigns).toHaveBeenCalledWith(
+        expect.objectContaining({ page_size: 150 })
+      );
+      const select = screen.getByTestId("browse-page-size-select") as HTMLSelectElement;
+      expect(select.value).toBe("150");
+    });
+
+    it("persists page size to localStorage, resets to page 1, clears selection, and reloads", async () => {
+      adapterMocks.getBrowseDesigns.mockResolvedValue(
+        listResponse([design({ id: 1, filename: "rose.pes" })])
+      );
+
+      renderBrowse();
+      await screen.findByText("rose.pes");
+
+      // Select a design first so we verify selection is cleared on page-size change.
+      const checkbox = document.querySelector(".browse-design-checkbox") as HTMLInputElement;
+      await fireEvent.input(checkbox, { target: { checked: true } });
+      expect(screen.getByText("1 design selected")).toBeInTheDocument();
+
+      const select = screen.getByTestId("browse-page-size-select") as HTMLSelectElement;
+      await fireEvent.change(select, { target: { value: "200" } });
+
+      await waitFor(() => {
+        expect(adapterMocks.getBrowseDesigns).toHaveBeenLastCalledWith(
+          expect.objectContaining({ page: 1, page_size: 200 })
+        );
+      });
+      expect(window.localStorage.getItem("embroidery_catalogue_browse_page_size")).toBe("200");
+      expect(screen.queryByText("1 design selected")).not.toBeInTheDocument();
+    });
+
+    it("chunks getBrowseDesignPreviews into batches of 50 for pages larger than 50", async () => {
+      const many = Array.from({ length: 120 }, (_, i) =>
+        design({ id: i + 1, filename: `design-${i + 1}.pes` })
+      );
+      adapterMocks.getBrowseDesigns.mockResolvedValue(listResponse(many));
+      adapterMocks.getBrowseDesignPreviews.mockImplementation(async (ids: number[]) => ({
+        items: ids.map((id) => ({ id, data_url: `data:image/png;base64,img-${id}` })),
+      }));
+
+      renderBrowse();
+      await screen.findByText("design-120.pes");
+
+      await waitFor(() => {
+        expect(adapterMocks.getBrowseDesignPreviews).toHaveBeenCalledTimes(3);
+      });
+      const callSizes = adapterMocks.getBrowseDesignPreviews.mock.calls.map(
+        (call) => (call[0] as number[]).length
+      );
+      expect(callSizes).toEqual([50, 50, 20]);
     });
   });
 });

@@ -1972,10 +1972,10 @@ async fn bulk_delete_designs_single_design() {
 async fn bulk_delete_designs_exceeds_limit() {
     let pool = test_pool().await;
 
-    let ids: Vec<i64> = (1..=51).collect();
+    let ids: Vec<i64> = (1..=201).collect();
     let result = bulk_delete_designs_with_pool(&pool, &ids, false).await;
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("more than 50"));
+    assert!(result.unwrap_err().contains("more than 200"));
 }
 
 #[tokio::test]

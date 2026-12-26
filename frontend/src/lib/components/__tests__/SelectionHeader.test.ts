@@ -24,6 +24,11 @@ interface SelectionHeaderProps {
   totalCountOnPage?: number;
   isAllSelectedOnPage?: boolean;
   onToggleSelectAllPage?: (checked: boolean) => void;
+  busyActive?: boolean;
+  isSearching?: boolean;
+  pageSize?: number;
+  pageSizeOptions?: readonly number[];
+  onPageSizeChange?: (pageSize: number) => void;
 }
 
 function renderHeader(props: SelectionHeaderProps = {}) {
@@ -133,5 +138,38 @@ describe("SelectionHeader.svelte", () => {
     expect(screen.queryByText("5 designs found")).not.toBeInTheDocument();
     const checkbox = screen.getByRole("checkbox") as HTMLInputElement;
     expect(checkbox).toBeDisabled();
+  });
+
+  it("omits the page-size selector when onPageSizeChange is not supplied", () => {
+    renderHeader();
+
+    expect(screen.queryByTestId("browse-page-size-select")).not.toBeInTheDocument();
+  });
+
+  it("renders page-size options and invokes onPageSizeChange when changed", async () => {
+    const onPageSizeChange = vi.fn();
+    renderHeader({
+      pageSize: 100,
+      pageSizeOptions: [50, 100, 150, 200],
+      onPageSizeChange,
+    });
+
+    const select = screen.getByTestId("browse-page-size-select") as HTMLSelectElement;
+    expect(select.value).toBe("100");
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(["50", "100", "150", "200"]);
+
+    await fireEvent.change(select, { target: { value: "150" } });
+    await tick();
+
+    expect(onPageSizeChange).toHaveBeenCalledWith(150);
+  });
+
+  it("disables the page-size selector while searching or busy", () => {
+    renderHeader({
+      isSearching: true,
+      onPageSizeChange: vi.fn(),
+    });
+
+    expect(screen.getByTestId("browse-page-size-select")).toBeDisabled();
   });
 });

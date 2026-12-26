@@ -10,6 +10,9 @@
     onToggleSelectAllPage = () => {},
     busyActive = false,
     isSearching = false,
+    pageSize = 50,
+    pageSizeOptions = [50, 100, 150, 200],
+    onPageSizeChange = undefined,
   } = $props();
 </script>
 
@@ -21,6 +24,7 @@
   data-all-selected={String(isAllSelectedOnPage)}
   data-is-searching={String(isSearching)}
   data-busy={String(busyActive)}
+  data-page-size={String(pageSize)}
 >
   {#if isSearching}
     <span data-testid="selection-searching">Searching designs...</span>
@@ -37,4 +41,19 @@
     />
     Select all on page
   </label>
+  {#if onPageSizeChange}
+    <label>
+      Designs per page
+      <select
+        data-testid="browse-page-size-select"
+        value={String(pageSize)}
+        onchange={(event) => onPageSizeChange(Number(event.currentTarget.value))}
+        disabled={busyActive || isSearching}
+      >
+        {#each pageSizeOptions as option (option)}
+          <option value={String(option)}>{option}</option>
+        {/each}
+      </select>
+    </label>
+  {/if}
 </div>

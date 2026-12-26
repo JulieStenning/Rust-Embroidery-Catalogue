@@ -31,10 +31,11 @@ The chosen tag set replaces the tags on all selected designs.
 Automated tags from imports or AI runs do not have to be 100% perfect to save hours of manual entry. By filtering for similar designs, you can review and verify whole rows or pages at once:
 
 1. **Find the cluster**: In [Browse](#/browse), enter a keyword in the search box (e.g. `birds`), and tick **Unverified only** in the verification filter.
-2. **Review visually**: Scan the thumbnails on the page. Because search gathers related designs together, full rows or entire pages often share the same theme.
-3. **Select and apply**: Click **Select all** for the visible page (or select a row of cards).
-4. **Clean up tags**: Click **Choose tags…**, tick the correct tags for the group (e.g. *Birds*), and click **Apply tags**.
-5. The verified designs clear from the unverified search results, presenting the next cluster ready for review.
+2. **Choose page size**: Use **Designs per page** (50, 100, 150, or 200) above the grid if you want to review and tag larger batches at once. Your choice is remembered next time you open the app.
+3. **Review visually**: Scan the thumbnails on the page. Because search gathers related designs together, full rows or entire pages often share the same theme.
+4. **Select and apply**: Click **Select all on page** (at the top or bottom of the page) for the visible page, or select individual rows or cards.
+5. **Clean up tags**: Click **Choose tags…**, tick the correct tags for the group (e.g. *Birds*), and click **Apply tags**.
+6. The verified designs clear from the unverified search results, presenting the next cluster ready for review.
 
 ---
 

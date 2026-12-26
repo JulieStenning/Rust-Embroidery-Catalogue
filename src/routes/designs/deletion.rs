@@ -87,8 +87,8 @@ pub(crate) async fn bulk_delete_designs_with_pool(
         });
     }
 
-    if design_ids.len() > 50 {
-        return Err("Cannot delete more than 50 designs in a single batch operation.".to_string());
+    if design_ids.len() > 200 {
+        return Err("Cannot delete more than 200 designs in a single batch operation.".to_string());
     }
 
     // Deduplicate

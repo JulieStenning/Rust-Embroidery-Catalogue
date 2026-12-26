@@ -126,12 +126,32 @@
   /** @type {Record<number, Record<number, boolean>>} */
   let browseCardProjectPendingById = $state({});
   let browseDeleteConfirmOpen = $state(false);
-  const BROWSE_BULK_DELETE_MAX = 50;
+  const BROWSE_BULK_DELETE_MAX = 200;
+  const BROWSE_PAGE_SIZE_OPTIONS = [50, 100, 150, 200];
+  const BROWSE_PAGE_SIZE_STORAGE_KEY = "embroidery_catalogue_browse_page_size";
+  const BROWSE_PREVIEW_CHUNK_SIZE = 50;
+
+  /** @returns {number} */
+  function loadSavedBrowsePageSize() {
+    if (typeof window === "undefined" || !window.localStorage) {
+      return 50;
+    }
+    try {
+      const parsed = Number(window.localStorage.getItem(BROWSE_PAGE_SIZE_STORAGE_KEY));
+      if (BROWSE_PAGE_SIZE_OPTIONS.includes(parsed)) {
+        return parsed;
+      }
+    } catch {
+      // Ignore localStorage read errors (e.g. restricted storage contexts)
+    }
+    return 50;
+  }
+
   /** @type {HTMLDivElement | null} */
   let browseGridContainer = $state(null);
   let browseGridColumns = $state(5);
+  let browsePageSize = $state(loadSavedBrowsePageSize());
 
-  const BROWSE_PAGE_ROWS = 10;
   const BROWSE_BREAKPOINT_SM = 640;
   const BROWSE_BREAKPOINT_MD = 768;
   const BROWSE_BREAKPOINT_LG = 1024;
@@ -714,35 +734,40 @@
 
     browsePreviewsLoading = true;
     try {
-      const result = await getBrowseDesignPreviews(missingIds);
-      if (requestId !== browsePreviewRequestCounter) return;
+      for (let offset = 0; offset < missingIds.length; offset += BROWSE_PREVIEW_CHUNK_SIZE) {
+        if (requestId !== browsePreviewRequestCounter) return;
+        const chunkIds = missingIds.slice(offset, offset + BROWSE_PREVIEW_CHUNK_SIZE);
+        try {
+          const result = await getBrowseDesignPreviews(chunkIds);
+          if (requestId !== browsePreviewRequestCounter) return;
 
-      const map = { ...browsePreviewById };
-      const returnedIds = new Set();
-      for (const item of result.items || []) {
-        if (Number.isFinite(Number(item?.id))) {
-          returnedIds.add(Number(item.id));
-          map[Number(item.id)] = item?.data_url || null;
-        }
-      }
-
-      for (const id of missingIds) {
-        if (!returnedIds.has(id) && !(id in map)) {
-          map[id] = null;
-        }
-      }
-
-      browsePreviewById = map;
-    } catch (error) {
-      console.info("Could not load browse previews", error);
-      if (requestId === browsePreviewRequestCounter) {
-        const nextMap = { ...browsePreviewById };
-        for (const id of missingIds) {
-          if (!(id in nextMap)) {
-            nextMap[id] = null;
+          const map = { ...browsePreviewById };
+          const returnedIds = new Set();
+          for (const item of result.items || []) {
+            if (Number.isFinite(Number(item?.id))) {
+              returnedIds.add(Number(item.id));
+              map[Number(item.id)] = item?.data_url || null;
+            }
           }
+
+          for (const id of chunkIds) {
+            if (!returnedIds.has(id) && !(id in map)) {
+              map[id] = null;
+            }
+          }
+
+          browsePreviewById = map;
+        } catch (error) {
+          console.info("Could not load browse previews", error);
+          if (requestId !== browsePreviewRequestCounter) return;
+          const nextMap = { ...browsePreviewById };
+          for (const id of chunkIds) {
+            if (!(id in nextMap)) {
+              nextMap[id] = null;
+            }
+          }
+          browsePreviewById = nextMap;
         }
-        browsePreviewById = nextMap;
       }
     } finally {
       if (requestId === browsePreviewRequestCounter) {
@@ -795,8 +820,26 @@
   // The backend is now the single source of truth for filtering, sorting, and
   // pagination — `browseItems` already holds the fully-filtered current page,
   // and `browseTotal`/`browseTotalPages` come from the backend COUNT query.
-  let browsePageSize = $derived(Math.max(1, (browseGridColumns || 5) * BROWSE_PAGE_ROWS));
   let browsePageItems = $derived(browseItems);
+
+  /** @param {number} nextPageSize */
+  function handleBrowsePageSizeChange(nextPageSize) {
+    const normalized = Number(nextPageSize);
+    if (!BROWSE_PAGE_SIZE_OPTIONS.includes(normalized) || normalized === browsePageSize) {
+      return;
+    }
+    browsePageSize = normalized;
+    if (typeof window !== "undefined" && window.localStorage) {
+      try {
+        window.localStorage.setItem(BROWSE_PAGE_SIZE_STORAGE_KEY, String(normalized));
+      } catch {
+        // Ignore localStorage write errors
+      }
+    }
+    browseCurrentPage = 1;
+    browseSelectedIds.clear();
+    loadBrowseItems(true);
+  }
 
   let browseSelectedCount = $derived(browseSelectedIds.size);
   let browseSelectionLocked = $derived(browseDeleteConfirmOpen);
@@ -1446,6 +1489,9 @@
       }
     } else {
       for (const item of rowItems) {
+        if (browseSelectedIds.size >= BROWSE_BULK_DELETE_MAX && !browseSelectedIds.has(item.id)) {
+          break;
+        }
         browseSelectedIds.add(item.id);
       }
     }
@@ -1511,6 +1557,9 @@
     onToggleSelectAllPage={toggleSelectAllBrowseOnPage}
     busyActive={busyActive || browseLoading}
     isSearching={browseLoading}
+    pageSize={browsePageSize}
+    pageSizeOptions={BROWSE_PAGE_SIZE_OPTIONS}
+    onPageSizeChange={handleBrowsePageSizeChange}
   />
 
   <!-- Browse Results Grid -->
@@ -1536,19 +1585,42 @@
     onUpdateBrowseCardProjectPending={updateBrowseCardProjectPending}
   />
 
-  <!-- Pagination -->
-  <Pagination
-    currentPage={browseCurrentPage}
-    totalPages={browseTotalPages}
-    onPageChange={(/** @type {number} */ page) => {
-      browseCurrentPage = page;
-      loadBrowseItems(true);
-    }}
-    disabled={browseLoading || busyActive}
-    showFirstLast={true}
-    windowSize={2}
-    ariaLabel="Browse pagination"
-  />
+  <!-- Pagination & Bottom Select All -->
+  {#if browseTotalPages > 1 || totalCountOnPage > 0}
+    <div
+      class="browse-bottom-controls flex flex-wrap items-center gap-4 no-print"
+      data-testid="browse-bottom-controls"
+    >
+      <Pagination
+        currentPage={browseCurrentPage}
+        totalPages={browseTotalPages}
+        onPageChange={(/** @type {number} */ page) => {
+          browseCurrentPage = page;
+          loadBrowseItems(true);
+        }}
+        disabled={browseLoading || busyActive}
+        showFirstLast={true}
+        windowSize={2}
+        ariaLabel="Browse pagination"
+      />
+      {#if totalCountOnPage > 0}
+        <label
+          class="flex items-center gap-2 mt-2 min-h-[2rem] cursor-pointer select-none text-sm font-medium text-[var(--text-primary)]"
+          data-testid="browse-bottom-select-all"
+        >
+          <input
+            type="checkbox"
+            class="ui-checkbox rounded cursor-pointer"
+            data-testid="browse-bottom-select-all-checkbox"
+            checked={isAllSelectedOnPage}
+            onchange={(e) => toggleSelectAllBrowseOnPage(e.currentTarget.checked)}
+            disabled={totalCountOnPage === 0 || busyActive || browseLoading}
+          />
+          Select all on page
+        </label>
+      {/if}
+    </div>
+  {/if}
 </section>
 
 <!-- Bulk Actions Bar (Sticky Bottom) -->

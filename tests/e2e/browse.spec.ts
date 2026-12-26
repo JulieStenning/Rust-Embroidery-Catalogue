@@ -263,11 +263,58 @@ test.describe("initial load", () => {
     await expect(selectionHeader(page)).toContainText("0 of");
     await expect(selectionHeader(page)).toContainText("selected");
     await expect(
-      page.locator("label", { hasText: "Select all on page" }).locator("input"),
+      selectionHeader(page)
+        .locator("label", { hasText: "Select all on page" })
+        .locator("input"),
+    ).not.toBeChecked();
+    await expect(
+      page.getByTestId("browse-bottom-select-all-checkbox"),
     ).not.toBeChecked();
 
     // The batch toolbar is hidden while nothing is selected.
     await expect(page.locator(".browse-bulk-bar")).toBeHidden();
+  });
+
+  test("changes designs per page (50-200) and persists the choice across reload", async ({
+    page,
+  }) => {
+    const pageSizeSelect = page.getByTestId("browse-page-size-select");
+    try {
+      await openBrowse(page);
+      await page.evaluate(() =>
+        window.localStorage.removeItem("embroidery_catalogue_browse_page_size"),
+      );
+      await openBrowse(page);
+
+      await expect(pageSizeSelect).toBeVisible();
+      await expect(pageSizeSelect).toHaveValue("50");
+      await expect(pageSizeSelect.locator("option")).toHaveText([
+        "50",
+        "100",
+        "150",
+        "200",
+      ]);
+
+      await pageSizeSelect.selectOption("150");
+      await expect(pageSizeSelect).toHaveValue("150");
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            window.localStorage.getItem(
+              "embroidery_catalogue_browse_page_size",
+            ),
+          ),
+        )
+        .toBe("150");
+
+      // Reloading simulates closing and reopening the app: last choice persists.
+      await openBrowse(page);
+      await expect(pageSizeSelect).toHaveValue("150");
+    } finally {
+      await page.evaluate(() =>
+        window.localStorage.removeItem("embroidery_catalogue_browse_page_size"),
+      );
+    }
   });
 });
 
@@ -732,12 +779,61 @@ test.describe("selection and bulk toolbar", () => {
     await page.locator(".browse-row-checkbox").first().check();
     await expect(header).toContainText("4 of 4 selected");
     await expect(
-      page.locator("label", { hasText: "Select all on page" }).locator("input"),
+      selectionHeader(page)
+        .locator("label", { hasText: "Select all on page" })
+        .locator("input"),
+    ).toBeChecked();
+    await expect(
+      page.getByTestId("browse-bottom-select-all-checkbox"),
     ).toBeChecked();
 
     await page.getByRole("button", { name: "Clear selection" }).click();
     await expect(header).toContainText("0 of 4 selected");
     await expect(page.locator(".browse-bulk-bar")).toBeHidden();
+  });
+
+  test("bottom 'Select all on page' sits to the right of pagination and stays synced", async ({
+    page,
+  }) => {
+    await openBrowse(page);
+
+    const nav = page.getByRole("navigation", { name: "Browse pagination" });
+    const bottomLabel = page.getByTestId("browse-bottom-select-all");
+    const bottomCheckbox = page.getByTestId(
+      "browse-bottom-select-all-checkbox",
+    );
+    const topCheckbox = selectionHeader(page)
+      .locator("label", { hasText: "Select all on page" })
+      .locator("input");
+
+    await expect(nav).toBeVisible();
+    await expect(bottomLabel).toBeVisible();
+
+    const navBox = await nav.boundingBox();
+    const bottomBox = await bottomLabel.boundingBox();
+    expect(navBox).not.toBeNull();
+    expect(bottomBox).not.toBeNull();
+    expect(bottomBox!.x).toBeGreaterThanOrEqual(navBox!.x + navBox!.width - 1);
+
+    // Toggle via bottom checkbox and verify sync with top checkbox & bulk bar.
+    await bottomCheckbox.check();
+    await expect(bottomCheckbox).toBeChecked();
+    await expect(topCheckbox).toBeChecked();
+    await expect(page.locator(".browse-bulk-bar")).toBeVisible();
+
+    await bottomCheckbox.uncheck();
+    await expect(bottomCheckbox).not.toBeChecked();
+    await expect(topCheckbox).not.toBeChecked();
+    await expect(page.locator(".browse-bulk-bar")).toBeHidden();
+
+    // Also works on a single-page filtered result set where pagination is hidden.
+    await search(page, "Cake 3");
+    await expect(nav).toBeHidden();
+    await expect(bottomCheckbox).toBeVisible();
+    await bottomCheckbox.check();
+    await expect(selectionHeader(page)).toContainText("4 of 4 selected");
+    await expect(topCheckbox).toBeChecked();
+    await page.getByRole("button", { name: "Clear selection" }).click();
   });
 });
 
@@ -812,7 +908,9 @@ async function selectedCount(page: Page): Promise<number> {
 }
 
 const selectAllOnPage = (page: Page): Locator =>
-  page.locator("label", { hasText: "Select all on page" }).locator("input");
+  selectionHeader(page)
+    .locator("label", { hasText: "Select all on page" })
+    .locator("input");
 
 const paginationNav = (page: Page): Locator =>
   page.getByRole("navigation", { name: "Browse pagination" });

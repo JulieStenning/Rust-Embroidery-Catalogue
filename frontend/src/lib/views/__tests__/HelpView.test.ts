@@ -117,6 +117,7 @@ describe("HelpView", () => {
       expect(section.getByText("Active filter chips:")).toBeInTheDocument();
       expect(section.getByText("Sorting:")).toBeInTheDocument();
       expect(section.getByText("Fast tag verification:")).toBeInTheDocument();
+      expect(section.getByText("Designs per page")).toBeInTheDocument();
 
       const searchGuideLink = section.getByRole("link", {
         name: "Read guide → Search & Filtering Guide",
