@@ -107,6 +107,17 @@ pub(crate) async fn filter_existing_scanned_files(
         }
     }
 
+    let existing_design_file_paths: Vec<String> =
+        sqlx::query_scalar("SELECT filepath FROM design_files")
+            .fetch_all(pool)
+            .await
+            .unwrap_or_default();
+    for filepath in existing_design_file_paths {
+        if !filepath.trim().is_empty() {
+            existing_path_set.insert(normalize_path_for_match(&filepath));
+        }
+    }
+
     let mut path_survivors: Vec<scanning::ScannedFile> = Vec::with_capacity(scanned_files.len());
     let mut excluded_by_path: usize = 0;
 
@@ -171,6 +182,27 @@ pub(crate) async fn filter_existing_scanned_files(
                     .or_default()
                     .push(hash.to_ascii_lowercase());
             }
+
+            let mut df_builder = QueryBuilder::<Sqlite>::new(
+                "SELECT filename, file_size_bytes, file_hash_blake3 FROM design_files WHERE file_size_bytes IN (",
+            );
+            let mut df_separated = df_builder.separated(", ");
+            for size in chunk {
+                df_separated.push_bind(*size);
+            }
+            df_separated.push_unseparated(") AND file_hash_blake3 IS NOT NULL");
+
+            let df_rows: Vec<(String, i64, String)> = df_builder
+                .build_query_as()
+                .fetch_all(pool)
+                .await
+                .unwrap_or_default();
+
+            for (filename, size, hash) in df_rows {
+                map.entry((filename.to_ascii_lowercase(), size))
+                    .or_default()
+                    .push(hash.to_ascii_lowercase());
+            }
         }
         map
     } else {
@@ -183,6 +215,18 @@ pub(crate) async fn filter_existing_scanned_files(
 
         let mut map: HashMap<(String, i64), Vec<String>> = HashMap::new();
         for (filename, size, hash) in fingerprint_rows {
+            map.entry((filename.to_ascii_lowercase(), size))
+                .or_default()
+                .push(hash.to_ascii_lowercase());
+        }
+
+        let df_fingerprint_rows: Vec<(String, i64, String)> = sqlx::query_as(
+            "SELECT filename, file_size_bytes, file_hash_blake3 FROM design_files WHERE file_size_bytes IS NOT NULL AND file_hash_blake3 IS NOT NULL",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default();
+        for (filename, size, hash) in df_fingerprint_rows {
             map.entry((filename.to_ascii_lowercase(), size))
                 .or_default()
                 .push(hash.to_ascii_lowercase());

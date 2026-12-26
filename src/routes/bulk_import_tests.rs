@@ -103,6 +103,32 @@ async fn import_test_pool() -> SqlitePool {
 
     sqlx::query(
         r#"
+            CREATE TABLE design_files (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                design_id INTEGER NOT NULL REFERENCES designs(id) ON DELETE CASCADE,
+                filepath TEXT NOT NULL UNIQUE,
+                filename TEXT NOT NULL,
+                extension TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                is_primary INTEGER NOT NULL DEFAULT 0,
+                stitch_count INTEGER,
+                width_mm REAL,
+                height_mm REAL,
+                color_count INTEGER,
+                color_change_count INTEGER,
+                file_size_bytes INTEGER,
+                file_hash_blake3 TEXT,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+            "#,
+    )
+    .execute(&pool)
+    .await
+    .expect("failed to create design_files table");
+
+    sqlx::query(
+        r#"
             CREATE TABLE hoops (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL UNIQUE,
@@ -3815,4 +3841,169 @@ async fn load_catalogue_stem_index_populates_entries() {
         rose_entry.master_filepath.as_deref(),
         Some("/MachineEmbroideryDesigns/Florals/Rose.art")
     );
+}
+
+#[tokio::test]
+#[serial]
+async fn filter_existing_scanned_files_excludes_secondary_design_files_by_path() {
+    let pool = import_test_pool().await;
+
+    let dir = std::env::temp_dir().join(format!(
+        "rec-filter-design-files-path-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    ));
+    let folder = dir.join("Angels");
+    fs::create_dir_all(&folder).expect("folder should be created");
+
+    let pes_path = folder.join("68091.pes");
+    let hus_path = folder.join("68091.hus");
+    let jef_path = folder.join("68091.jef");
+    let new_path = folder.join("brand_new.pes");
+    fs::write(&pes_path, b"pes-bytes").expect("write pes");
+    fs::write(&hus_path, b"hus-bytes").expect("write hus");
+    fs::write(&jef_path, b"jef-bytes").expect("write jef");
+    fs::write(&new_path, b"new-bytes").expect("write new");
+
+    let insert_res = sqlx::query(
+        "INSERT INTO designs (filename, filepath, date_added, is_stitched, image_tags_verified, stitching_tags_verified) \
+         VALUES ('68091.pes', 'Angels/68091.pes', DATE('now'), 0, 0, 0)",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed primary design");
+    let design_id = insert_res.last_insert_rowid();
+
+    for (fname, fpath, ext, is_primary) in [
+        ("68091.pes", "Angels/68091.pes", "pes", 1),
+        ("68091.hus", "Angels/68091.hus", "hus", 0),
+        ("68091.jef", "Angels/68091.jef", "jef", 0),
+    ] {
+        sqlx::query(
+            "INSERT INTO design_files (design_id, filepath, filename, extension, file_type, is_primary) \
+             VALUES (?, ?, ?, ?, 'stitch', ?)",
+        )
+        .bind(design_id)
+        .bind(fpath)
+        .bind(fname)
+        .bind(ext)
+        .bind(is_primary)
+        .execute(&pool)
+        .await
+        .expect("seed design_files row");
+    }
+
+    let root_paths = vec![folder.to_string_lossy().to_string()];
+    let scanned = vec![
+        scanning::ScannedFile {
+            full_path: pes_path.to_string_lossy().to_string(),
+            filename: "68091.pes".to_string(),
+            extension: "pes".to_string(),
+            file_size_bytes: Some(9),
+            dedup_group_key: "68091".to_string(),
+            is_master: false,
+        },
+        scanning::ScannedFile {
+            full_path: hus_path.to_string_lossy().to_string(),
+            filename: "68091.hus".to_string(),
+            extension: "hus".to_string(),
+            file_size_bytes: Some(9),
+            dedup_group_key: "68091".to_string(),
+            is_master: false,
+        },
+        scanning::ScannedFile {
+            full_path: jef_path.to_string_lossy().to_string(),
+            filename: "68091.jef".to_string(),
+            extension: "jef".to_string(),
+            file_size_bytes: Some(9),
+            dedup_group_key: "68091".to_string(),
+            is_master: false,
+        },
+        scanning::ScannedFile {
+            full_path: new_path.to_string_lossy().to_string(),
+            filename: "brand_new.pes".to_string(),
+            extension: "pes".to_string(),
+            file_size_bytes: Some(9),
+            dedup_group_key: "brand_new".to_string(),
+            is_master: false,
+        },
+    ];
+
+    let filtered = filter_existing_scanned_files(&pool, scanned, &root_paths)
+        .await
+        .expect("filter should succeed");
+
+    assert_eq!(
+        filtered.len(),
+        1,
+        "secondary formats in design_files must be excluded alongside primary designs"
+    );
+    assert_eq!(filtered[0].filename, "brand_new.pes");
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+#[serial]
+async fn filter_existing_scanned_files_excludes_secondary_design_files_by_triple_fingerprint() {
+    let pool = import_test_pool().await;
+
+    let dir = std::env::temp_dir().join(format!(
+        "rec-filter-design-files-hash-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    ));
+    let external = dir.join("ExternalDownloads");
+    fs::create_dir_all(&external).expect("external dir should be created");
+
+    let external_jef = external.join("fall_floral3.jef");
+    let content = b"secondary-jef-stitch-payload";
+    fs::write(&external_jef, content).expect("write external jef");
+    let file_size = content.len() as i64;
+    let file_hash = compute_file_hash_blake3(&external_jef).expect("hash should succeed");
+
+    let insert_res = sqlx::query(
+        "INSERT INTO designs (filename, filepath, date_added, is_stitched, image_tags_verified, stitching_tags_verified) \
+         VALUES ('fall_floral3.pes', 'FallFloral/fall_floral3.pes', DATE('now'), 0, 0, 0)",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed primary design");
+    let design_id = insert_res.last_insert_rowid();
+
+    sqlx::query(
+        "INSERT INTO design_files (design_id, filepath, filename, extension, file_type, is_primary, file_size_bytes, file_hash_blake3) \
+         VALUES (?, 'FallFloral/fall_floral3.jef', 'fall_floral3.jef', 'jef', 'stitch', 0, ?, ?)",
+    )
+    .bind(design_id)
+    .bind(file_size)
+    .bind(&file_hash)
+    .execute(&pool)
+    .await
+    .expect("seed secondary design_files row");
+
+    let root_paths = vec![external.to_string_lossy().to_string()];
+    let scanned = vec![scanning::ScannedFile {
+        full_path: external_jef.to_string_lossy().to_string(),
+        filename: "fall_floral3.jef".to_string(),
+        extension: "jef".to_string(),
+        file_size_bytes: Some(file_size),
+        dedup_group_key: "fall_floral3".to_string(),
+        is_master: false,
+    }];
+
+    let filtered = filter_existing_scanned_files(&pool, scanned, &root_paths)
+        .await
+        .expect("filter should succeed");
+
+    assert!(
+        filtered.is_empty(),
+        "external duplicate of a secondary design_files entry should be excluded by fingerprint"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
 }
