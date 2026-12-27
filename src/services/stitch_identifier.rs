@@ -11,6 +11,7 @@ use std::fs;
 use std::path::Path;
 
 const DEFAULT_CONFIDENCE_THRESHOLD: f64 = 0.70;
+const MIN_APPLIQUE_COLOR_CHANGES: usize = 2;
 
 #[derive(Debug, Clone)]
 struct Vector {
@@ -174,8 +175,8 @@ impl<'a> StitchIdentifier<'a> {
     /// Priority order:
     ///   1. Lace      - keyword only (filename/folder)
     ///   2. ITH       - keyword or whole-pattern geometry
-    ///   3. Applique  - keyword only, or two geometrically-matching outline
-    ///      blocks (placement + tack-down)
+    ///   3. Applique  - keyword or two geometrically-matching outline blocks
+    ///      (placement + tack-down), always requiring at least 2 colour changes
     ///   4. Cross Stitch - diagonal X signature
     ///   5. Filled    - dense back-and-forth pattern
     ///   6. Satin     - dense long parallel stitches
@@ -189,7 +190,9 @@ impl<'a> StitchIdentifier<'a> {
         if self.name_confidence("ith") >= 0.99 || self.detect_ith() >= self.confidence_threshold {
             return vec!["ith".to_string()];
         }
-        if self.name_confidence("applique") >= 0.99 {
+        if self.pattern.count_color_changes() >= MIN_APPLIQUE_COLOR_CHANGES
+            && self.name_confidence("applique") >= 0.99
+        {
             return vec!["applique".to_string()];
         }
         if self.name_confidence("cross_stitch") >= 0.99 {
@@ -230,7 +233,10 @@ impl<'a> StitchIdentifier<'a> {
         // BUT only consider it when the design is NOT confidently filled:
         // in a dense fill, matching sparse blocks are just interior elements
         // (windows, details), not applique layers.
-        if !filled_confident && self.detect_applique_from_block_geometry() {
+        if !filled_confident
+            && self.pattern.count_color_changes() >= MIN_APPLIQUE_COLOR_CHANGES
+            && self.detect_applique_from_block_geometry()
+        {
             return vec!["applique".to_string()];
         }
 
@@ -307,6 +313,10 @@ impl<'a> StitchIdentifier<'a> {
     /// each other. This is a separate signal from the whole-pattern
     /// `detect_applique()` heuristic, which relies on path repetition.
     fn detect_applique_from_block_geometry(&self) -> bool {
+        if self.pattern.count_color_changes() < MIN_APPLIQUE_COLOR_CHANGES {
+            return false;
+        }
+
         let block_stitches = split_into_color_blocks(self.pattern);
         let mut blocks = Vec::new();
 
@@ -468,6 +478,9 @@ impl<'a> StitchIdentifier<'a> {
     }
 
     fn detect_applique(&self) -> f64 {
+        if self.pattern.count_color_changes() < MIN_APPLIQUE_COLOR_CHANGES {
+            return 0.0;
+        }
         let name_conf = self.name_confidence("applique");
         if name_conf >= 0.99 {
             return name_conf;

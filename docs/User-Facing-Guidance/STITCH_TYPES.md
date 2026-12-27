@@ -8,7 +8,7 @@ Embroidery Catalogue analyses pattern geometry and stitch vectors to automatical
 
 The built-in detector identifies 8 stitch types:
 
-- **Applique**: designs with placement and tack-down stitch sequences.
+- **Applique**: designs with placement and tack-down stitch sequences (requires at least 2 colour changes).
 - **Cross Stitch**: uniform X-stitch pattern sequences.
 - **Cutwork**: open-space cutting boundary stitches.
 - **Filled**: solid fill-stitch areas and tatami fills.

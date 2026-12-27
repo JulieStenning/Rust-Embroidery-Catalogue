@@ -275,6 +275,19 @@ fn identifies_applique_geometric_matching() {
             stitch_type: StitchType::Stitch,
         });
     }
+    // Second colour change for the final cover/border stitch block
+    pattern.stitches.push(Stitch {
+        x: 0.0,
+        y: 0.0,
+        stitch_type: StitchType::ColorChange,
+    });
+    for i in 0..=5 {
+        pattern.stitches.push(Stitch {
+            x: i as f32 * 20.0,
+            y: 0.5,
+            stitch_type: StitchType::Stitch,
+        });
+    }
 
     let valid = HashSet::from(["Applique".to_string(), "In The Hoop".to_string()]);
 
@@ -289,6 +302,95 @@ fn identifies_applique_geometric_matching() {
     // Applique stops the chain - other type tags are not reported.
     assert!(tags.contains(&"Applique".to_string()));
     assert!(!tags.contains(&"In The Hoop".to_string()));
+}
+
+#[test]
+fn applique_geometry_requires_at_least_two_color_changes() {
+    let mut pattern = EmbPattern::new();
+    // Block 1: outline square (placement)
+    for i in 0..=5 {
+        pattern.stitches.push(Stitch {
+            x: i as f32 * 20.0,
+            y: 0.0,
+            stitch_type: StitchType::Stitch,
+        });
+    }
+    for i in 1..=5 {
+        pattern.stitches.push(Stitch {
+            x: 100.0,
+            y: i as f32 * 20.0,
+            stitch_type: StitchType::Stitch,
+        });
+    }
+    for i in 1..=5 {
+        pattern.stitches.push(Stitch {
+            x: 100.0 - i as f32 * 20.0,
+            y: 100.0,
+            stitch_type: StitchType::Stitch,
+        });
+    }
+    for i in 1..5 {
+        pattern.stitches.push(Stitch {
+            x: 0.0,
+            y: 100.0 - i as f32 * 20.0,
+            stitch_type: StitchType::Stitch,
+        });
+    }
+    // Only 1 colour change (not enough for applique, which requires at least 2)
+    pattern.stitches.push(Stitch {
+        x: 0.0,
+        y: 0.0,
+        stitch_type: StitchType::ColorChange,
+    });
+    // Block 2: identical square (tackdown) slightly offset
+    for i in 0..=5 {
+        pattern.stitches.push(Stitch {
+            x: i as f32 * 20.0 + 1.0,
+            y: 1.0,
+            stitch_type: StitchType::Stitch,
+        });
+    }
+    for i in 1..=5 {
+        pattern.stitches.push(Stitch {
+            x: 101.0,
+            y: i as f32 * 20.0 + 1.0,
+            stitch_type: StitchType::Stitch,
+        });
+    }
+    for i in 1..=5 {
+        pattern.stitches.push(Stitch {
+            x: 101.0 - i as f32 * 20.0,
+            y: 101.0,
+            stitch_type: StitchType::Stitch,
+        });
+    }
+    for i in 1..5 {
+        pattern.stitches.push(Stitch {
+            x: 1.0,
+            y: 101.0 - i as f32 * 20.0,
+            stitch_type: StitchType::Stitch,
+        });
+    }
+
+    let valid = HashSet::from([
+        "Applique".to_string(),
+        "Line Outline".to_string(),
+        "In The Hoop".to_string(),
+    ]);
+
+    let tags = suggest_stitching_from_pattern(
+        &pattern,
+        "test_app.pes",
+        "C:/imports/test_app.pes",
+        &valid,
+        Some(0.70),
+    );
+
+    assert!(
+        !tags.contains(&"Applique".to_string()),
+        "Pattern with only 1 colour change should not be tagged Applique, got {:?}",
+        tags
+    );
 }
 
 /// A filled pattern whose filename contains an "ith" keyword. ITH must win
@@ -407,7 +509,18 @@ fn delimited_phrases_and_acronyms_match() {
 /// trigger "In The Hoop". It should allow subsequent keywords like "Applique" to match.
 #[test]
 fn hoop_keyword_alone_does_not_trigger_ith() {
-    let pattern = filled_pattern();
+    let mut pattern = filled_pattern();
+    // Applique requires at least 2 colour changes.
+    pattern.stitches.push(Stitch {
+        x: 0.0,
+        y: 0.0,
+        stitch_type: StitchType::ColorChange,
+    });
+    pattern.stitches.push(Stitch {
+        x: 0.0,
+        y: 0.0,
+        stitch_type: StitchType::ColorChange,
+    });
     let valid = HashSet::from(["Applique".to_string(), "In The Hoop".to_string()]);
 
     let tags = suggest_stitching_from_pattern(
@@ -476,12 +589,22 @@ fn buck_bust_hoop_file_is_not_tagged_in_the_hoop() {
     );
 }
 
-/// A filled pattern whose filename contains an "applique" keyword. Applique
-/// must win because the priority chain stops at it before filled is
-/// considered.
+/// A filled pattern with at least 2 colour changes whose filename contains an
+/// "applique" keyword. Applique must win because the priority chain stops at it
+/// before filled is considered.
 #[test]
 fn applique_keyword_beats_filled() {
-    let pattern = filled_pattern();
+    let mut pattern = filled_pattern();
+    pattern.stitches.push(Stitch {
+        x: 0.0,
+        y: 0.0,
+        stitch_type: StitchType::ColorChange,
+    });
+    pattern.stitches.push(Stitch {
+        x: 0.0,
+        y: 0.0,
+        stitch_type: StitchType::ColorChange,
+    });
     let valid = HashSet::from(["Filled".to_string(), "Applique".to_string()]);
 
     let tags = suggest_stitching_from_pattern(
@@ -494,6 +617,50 @@ fn applique_keyword_beats_filled() {
 
     assert!(tags.contains(&"Applique".to_string()));
     assert!(!tags.contains(&"Filled".to_string()));
+}
+
+/// Even when the filename/folder contains the "applique" keyword, a pattern with
+/// fewer than 2 colour changes (0 or 1) must NOT be auto-tagged as Applique.
+#[test]
+fn applique_keyword_requires_at_least_two_color_changes() {
+    let valid = HashSet::from(["Filled".to_string(), "Applique".to_string()]);
+
+    // 0 colour changes -> falls through to Filled
+    let pattern_zero = filled_pattern();
+    let tags_zero = suggest_stitching_from_pattern(
+        &pattern_zero,
+        "flower_applique.pes",
+        "C:/imports/applique/flower_applique.pes",
+        &valid,
+        Some(0.70),
+    );
+    assert!(
+        !tags_zero.contains(&"Applique".to_string()),
+        "0 colour changes must not be tagged Applique, got {:?}",
+        tags_zero
+    );
+    assert!(tags_zero.contains(&"Filled".to_string()));
+
+    // 1 colour change -> still must not be tagged Applique
+    let mut pattern_one = filled_pattern();
+    pattern_one.stitches.push(Stitch {
+        x: 0.0,
+        y: 0.0,
+        stitch_type: StitchType::ColorChange,
+    });
+    let tags_one = suggest_stitching_from_pattern(
+        &pattern_one,
+        "flower_applique.pes",
+        "C:/imports/applique/flower_applique.pes",
+        &valid,
+        Some(0.70),
+    );
+    assert!(
+        !tags_one.contains(&"Applique".to_string()),
+        "1 colour change must not be tagged Applique, got {:?}",
+        tags_one
+    );
+    assert!(tags_one.contains(&"Filled".to_string()));
 }
 
 /// A dense uniform fill must be reported as Filled ONLY - not Satin or

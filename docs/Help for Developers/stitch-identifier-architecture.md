@@ -78,7 +78,7 @@ Before any geometry analysis, the filename and folder name are checked for keywo
 | `applique` | `applique`, `appliquee`, `appliqué`, `appique` |
 | `cross_stitch` | `cross stitch`, `cross-stitch`, `cross_stitch` |
 
-If a designer names a file "my_fsl_lace.pes", geometry analysis is irrelevant — keywords win immediately. These are checked in priority order: lace → ITH → applique → cross-stitch.
+If a designer names a file "my_fsl_lace.pes", geometry analysis is irrelevant — keywords win immediately. These are checked in priority order: lace → ITH → applique → cross-stitch. Applique additionally requires at least **2 colour changes** (placement + tack-down + cover stitch) for both keyword and geometric detection.
 
 ### 2. Colour flattening (the 89343.hus fix)
 
@@ -106,7 +106,7 @@ The whole-pattern fill/satin/outline detectors are then computed on this flatten
 
 ### 4. Applique geometry gate
 
-Applique is detected by finding **two near-identical outline blocks** (placement + tack-down) with matching bounding boxes. This runs **after** the whole-pattern scores are computed but **before** the priority picker, so it can intercept designs that are about to be wrongly classified. However, it only fires when the design is **not** confidently filled — in a dense fill, matching sparse blocks are just interior elements (windows, details), not applique layers.
+Applique is detected by finding **two near-identical outline blocks** (placement + tack-down) with matching bounding boxes, and requires at least **2 colour changes** in the pattern (`MIN_APPLIQUE_COLOR_CHANGES = 2`). This runs **after** the whole-pattern scores are computed but **before** the priority picker, so it can intercept designs that are about to be wrongly classified. However, it only fires when the design is **not** confidently filled — in a dense fill, matching sparse blocks are just interior elements (windows, details), not applique layers.
 
 ### 5. Whole-pattern priority picker
 
@@ -163,6 +163,6 @@ The identifier has a `#[path]`-included test module `src/services/stitch_identif
 - `real_10434_pes_is_satin_not_outline` — wide satin motif (zigzag fix)
 - `real_89343_hus_is_filled_not_outline` — 3-colour filled mailbox (colour-flattening fix)
 - `identifies_single_priority_type_for_multi_block_mixed_design` — disjoint-region fallback must stay green
-- `identifies_applique_geometric_matching` / `does_not_identify_applique_for_single_outline` — applique geometry gate
-- `ith_keyword_beats_filled` / `applique_keyword_beats_filled` / `identifies_metadata_priority_keyword` — keyword priority
+- `identifies_applique_geometric_matching` / `applique_geometry_requires_at_least_two_color_changes` / `does_not_identify_applique_for_single_outline` — applique geometry gate & minimum colour-change guard
+- `ith_keyword_beats_filled` / `applique_keyword_beats_filled` / `applique_keyword_requires_at_least_two_color_changes` / `identifies_metadata_priority_keyword` — keyword priority & applique colour-change guard
 - `tea_pot_houses_files_are_filled_not_cross_stitch` — long-diagonal fills are not cross-stitch
