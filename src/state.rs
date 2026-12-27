@@ -143,6 +143,11 @@ pub struct TaskCoordinator {
     pub restore_cancel_requested: AtomicBool,
     pub unmatched_scan_cancel_requested: AtomicBool,
     pub orphan_ids_cache: std::sync::RwLock<Option<Vec<i64>>>,
+    /// Monotonic generation counter for browse search queries. Each new
+    /// `get_designs` invocation or explicit `cancel_browse_search` call bumps
+    /// this counter so any in-flight SQLite scan aborts immediately via
+    /// `sqlite3_progress_handler`.
+    pub browse_search_generation: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 /// Shared application state managed by Tauri.

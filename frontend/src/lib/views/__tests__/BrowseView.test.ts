@@ -16,6 +16,7 @@ import { deleteResultHolder } from "./__mocks__/deleteResultHolder.js";
 // ---------------------------------------------------------------------------
 const adapterMocks = vi.hoisted(() => ({
   getBrowseDesigns: vi.fn(),
+  cancelBrowseSearch: vi.fn(),
   getDesignIds: vi.fn(),
   getBrowseDesignPreviews: vi.fn(),
   getBrowseProjects: vi.fn(),
@@ -3636,6 +3637,93 @@ describe("BrowseView", () => {
         third.container.querySelectorAll<HTMLInputElement>(".browse-design-checkbox")
       );
       expect(afterReloadBoxes.map((cb) => cb.checked)).toEqual([true, false]);
+    });
+  });
+
+  describe("search error handling and mid-flight cancellation", () => {
+    it("shows an error banner with Retry when getBrowseDesigns returns an error", async () => {
+      adapterMocks.getBrowseDesigns
+        .mockResolvedValueOnce({
+          source: "error",
+          items: [],
+          page: 1,
+          page_size: 50,
+          total: 0,
+          total_pages: 1,
+          error: "pool timed out while waiting for an open connection",
+        })
+        .mockResolvedValueOnce(
+          listResponse([design({ id: 42, filename: "recovered-train.pes" })])
+        );
+
+      renderBrowse();
+
+      const banner = await screen.findByTestId("browse-error-banner");
+      expect(banner).toHaveTextContent("Could not load designs.");
+      expect(banner).toHaveTextContent("pool timed out while waiting for an open connection");
+      expect(screen.queryByText("rose-border-01.pes")).not.toBeInTheDocument();
+
+      await fireEvent.click(screen.getByTestId("browse-retry-btn"));
+
+      await waitFor(() => {
+        expect(screen.getByText("recovered-train.pes")).toBeInTheDocument();
+      });
+      expect(screen.queryByTestId("browse-error-banner")).not.toBeInTheDocument();
+    });
+
+    it("ignores cancelled browse responses without showing an error or clearing existing results", async () => {
+      adapterMocks.getBrowseDesigns
+        .mockResolvedValueOnce(
+          listResponse([design({ id: 7, filename: "steam-engine.pes" })])
+        )
+        .mockResolvedValueOnce({
+          source: "cancelled",
+          cancelled: true,
+          items: [],
+          page: 1,
+          page_size: 50,
+          total: 0,
+          total_pages: 1,
+        });
+
+      renderBrowse();
+
+      await waitFor(() => {
+        expect(screen.getByText("steam-engine.pes")).toBeInTheDocument();
+      });
+
+      const sortSelect = screen.getByLabelText("Sort by:");
+      await fireEvent.change(sortSelect, { target: { value: "folder" } });
+
+      await waitFor(() => {
+        expect(adapterMocks.getBrowseDesigns).toHaveBeenCalledTimes(2);
+      });
+      expect(screen.queryByTestId("browse-error-banner")).not.toBeInTheDocument();
+      expect(screen.getByText("steam-engine.pes")).toBeInTheDocument();
+    });
+
+    it("invokes cancelBrowseSearch when cancelling an active search via Escape", async () => {
+      adapterMocks.getBrowseDesigns
+        .mockResolvedValueOnce(listResponse([design({ id: 1, filename: "first.pes" })]))
+        .mockImplementationOnce(() => new Promise(() => {}));
+
+      renderBrowse();
+      await waitFor(() => {
+        expect(screen.getByText("first.pes")).toBeInTheDocument();
+      });
+
+      const searchInput = document.querySelector("#browse-q") as HTMLInputElement;
+      expect(searchInput).not.toBeNull();
+      await fireEvent.input(searchInput, { target: { value: "transport" } });
+      await fireEvent.submit(searchInput.closest("form")!);
+
+      await waitFor(() => {
+        expect(adapterMocks.getBrowseDesigns).toHaveBeenCalledTimes(2);
+      });
+
+      await fireEvent.keyDown(searchInput, { key: "Escape" });
+
+      expect(adapterMocks.cancelBrowseSearch).toHaveBeenCalledTimes(1);
     });
   });
 });

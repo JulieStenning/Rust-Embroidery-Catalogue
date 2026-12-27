@@ -6,6 +6,7 @@
   import { get } from "svelte/store";
   import {
     getBrowseDesigns,
+    cancelBrowseSearch,
     getDesignIds,
     getBrowseDesignPreviews,
     getBrowseProjects,
@@ -56,6 +57,7 @@
   let browseItems = $state([]);
   let browseLoading = $state(false);
   let browseHasLoaded = $state(false);
+  let browseError = $state("");
   /** Debounce handle for the live general-search `q` input. */
   /** @type {ReturnType<typeof setTimeout> | null} */
   let browseQTimer = null;
@@ -521,6 +523,7 @@
     }
     browseSearchRequestId++;
     browseLoading = false;
+    void cancelBrowseSearch();
   }
 
   function clearSearchInput() {
@@ -544,6 +547,7 @@
     if (browseLoading && !force) return;
 
     browseLoading = true;
+    browseError = "";
     const currentRequestId = ++browseSearchRequestId;
     try {
       const stitchedStatus = /** @type {"all" | "yes" | "no"} */ (
@@ -634,6 +638,18 @@
       if (currentRequestId !== browseSearchRequestId) {
         return;
       }
+      if (result?.cancelled || result?.source === "cancelled") {
+        return;
+      }
+      if (result?.source === "error" || result?.error) {
+        browseError = result.error || "Could not load designs.";
+        browseHasLoaded = true;
+        browseItems = [];
+        browseTotal = 0;
+        browseTotalPages = 1;
+        return;
+      }
+      browseError = "";
       browseLastFilterSignature = filterSignature;
       browseLastPayload = payload;
       const rawItems = getResponseItems(result);
@@ -651,10 +667,12 @@
         browseDesignIdsLoadedSignature = browseTotalPages <= 1 ? filterSignature : "";
       }
       restoreBrowseScrollOnce();
-    } catch {
+    } catch (error) {
       if (currentRequestId !== browseSearchRequestId) {
         return;
       }
+      browseError =
+        error instanceof Error ? error.message : String(error || "Could not load designs.");
       browseHasLoaded = true;
       browseItems = [];
       browseTotal = 0;
@@ -1630,6 +1648,27 @@
     pageSizeOptions={BROWSE_PAGE_SIZE_OPTIONS}
     onPageSizeChange={handleBrowsePageSizeChange}
   />
+
+  {#if browseError}
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+      role="alert"
+      data-testid="browse-error-banner"
+    >
+      <div>
+        <strong class="font-semibold">Could not load designs.</strong>
+        <span class="ml-1">{browseError}</span>
+      </div>
+      <button
+        type="button"
+        class="rounded border border-red-400 bg-white px-3 py-1 text-xs font-medium text-red-900 hover:bg-red-100"
+        data-testid="browse-retry-btn"
+        onclick={() => loadBrowseItems(true, true)}
+      >
+        Retry
+      </button>
+    </div>
+  {/if}
 
   <!-- Browse Results Grid -->
   <BrowseCardGrid

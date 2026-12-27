@@ -134,9 +134,12 @@ function normalizeBrowseItem(
   };
 }
 
+export const SEARCH_CANCELLED_PREFIX = "SEARCH_CANCELLED:";
+
 /**
- * Try to load designs from Rust command surface.
- * Falls back to local mock data while command migration is in progress.
+ * Load a paginated page of designs from the Rust command surface.
+ * Never silently falls back to mock designs on backend errors — returns a
+ * structured error or cancelled response so the UI can handle it cleanly.
  * @param {import("../types").SearchPayload} [payload]
  */
 export async function getBrowseDesigns(
@@ -156,20 +159,52 @@ export async function getBrowseDesigns(
         ),
       };
     }
-  } catch (error) {
-    console.info("get_designs not available yet, using mock designs.", error);
-  }
 
-  return {
-    source: "mock",
-    page: 1,
-    page_size: 50,
-    total: MOCK_DESIGNS.length,
-    total_pages: Math.max(1, Math.ceil(MOCK_DESIGNS.length / 50)),
-    items: MOCK_DESIGNS.map((item, index) =>
-      normalizeBrowseItem(item, index, { useSeedTags: true })
-    ),
-  };
+    return {
+      source: "error",
+      page: 1,
+      page_size: 50,
+      total: 0,
+      total_pages: 1,
+      items: [],
+      error: "Unexpected response while loading designs.",
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error ?? "");
+    if (message.includes(SEARCH_CANCELLED_PREFIX)) {
+      return {
+        source: "cancelled",
+        cancelled: true,
+        page: 1,
+        page_size: 50,
+        total: 0,
+        total_pages: 1,
+        items: [],
+      };
+    }
+
+    console.error("get_designs failed:", error);
+    return {
+      source: "error",
+      page: 1,
+      page_size: 50,
+      total: 0,
+      total_pages: 1,
+      items: [],
+      error: message || "Could not load designs.",
+    };
+  }
+}
+
+/**
+ * Immediately interrupt any in-flight `get_designs` query on the Rust backend.
+ */
+export async function cancelBrowseSearch(): Promise<void> {
+  try {
+    await invokeLoose("cancel_browse_search");
+  } catch {
+    // Best-effort cancellation; ignore if backend is unavailable.
+  }
 }
 
 /**

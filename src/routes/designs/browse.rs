@@ -5,7 +5,16 @@ use super::browse_query::{browse_sort_clause, push_browse_filters, GetDesignsPay
 use crate::AppState;
 use serde::Serialize;
 use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 use tauri::State;
+
+/// Sentinel error prefix returned when a browse search query is intentionally
+/// interrupted because a newer search or explicit cancel superseded it.
+pub const SEARCH_CANCELLED_PREFIX: &str = "SEARCH_CANCELLED:";
+
+/// Number of SQLite VM instructions between progress-handler cancellation checks.
+const PROGRESS_HANDLER_VM_OPS: i32 = 1000;
 
 #[derive(Debug, Clone, Serialize, FromRow)]
 pub struct BrowseDesignSummary {
@@ -72,7 +81,20 @@ pub async fn get_designs(
     state: State<'_, AppState>,
     payload: Option<GetDesignsPayload>,
 ) -> Result<BrowseDesignsPageResult, String> {
-    get_designs_page_with_pool(&state.db_pool()?, payload).await
+    let generation = Arc::clone(&state.tasks.browse_search_generation);
+    let my_gen = generation.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
+    get_designs_page_with_cancellation(&state.db_pool()?, payload, Some((generation, my_gen))).await
+}
+
+/// Immediately interrupt any in-flight `get_designs` query by advancing the
+/// browse-search generation counter.
+#[tauri::command]
+pub async fn cancel_browse_search(state: State<'_, AppState>) -> Result<(), String> {
+    state
+        .tasks
+        .browse_search_generation
+        .fetch_add(1, Ordering::SeqCst);
+    Ok(())
 }
 
 /// Fetch the full ordered list of design IDs matching the same browse filters
@@ -108,9 +130,77 @@ pub(crate) async fn get_design_ids_with_pool(
     Ok(DesignIdsResult { ids })
 }
 
+fn is_browse_superseded(cancel: Option<&(Arc<AtomicU64>, u64)>) -> bool {
+    cancel
+        .map(|(counter, expected)| counter.load(Ordering::Acquire) != *expected)
+        .unwrap_or(false)
+}
+
+fn map_browse_query_error(err: sqlx::Error, cancel: Option<&(Arc<AtomicU64>, u64)>) -> String {
+    let is_sqlite_interrupt = matches!(
+        &err,
+        sqlx::Error::Database(db_err) if db_err.code().as_deref() == Some("9")
+    );
+    if is_sqlite_interrupt || is_browse_superseded(cancel) {
+        return format!("{SEARCH_CANCELLED_PREFIX} browse query superseded");
+    }
+    err.to_string()
+}
+
+#[cfg(test)]
 pub(crate) async fn get_designs_page_with_pool(
     pool: &SqlitePool,
     payload: Option<GetDesignsPayload>,
+) -> Result<BrowseDesignsPageResult, String> {
+    get_designs_page_with_cancellation(pool, payload, None).await
+}
+
+pub(crate) async fn get_designs_page_with_cancellation(
+    pool: &SqlitePool,
+    payload: Option<GetDesignsPayload>,
+    cancel: Option<(Arc<AtomicU64>, u64)>,
+) -> Result<BrowseDesignsPageResult, String> {
+    if is_browse_superseded(cancel.as_ref()) {
+        return Err(format!("{SEARCH_CANCELLED_PREFIX} superseded before start"));
+    }
+
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(|e| map_browse_query_error(e, cancel.as_ref()))?;
+
+    if is_browse_superseded(cancel.as_ref()) {
+        return Err(format!(
+            "{SEARCH_CANCELLED_PREFIX} superseded after connection acquire"
+        ));
+    }
+
+    if let Some((ref counter, expected)) = cancel {
+        let counter_cb = Arc::clone(counter);
+        let mut locked = conn
+            .lock_handle()
+            .await
+            .map_err(|e| map_browse_query_error(e, cancel.as_ref()))?;
+        locked.set_progress_handler(PROGRESS_HANDLER_VM_OPS, move || {
+            counter_cb.load(Ordering::Relaxed) == expected
+        });
+    }
+
+    let result = execute_browse_page_on_conn(&mut conn, payload, cancel.as_ref()).await;
+
+    if cancel.is_some() {
+        if let Ok(mut locked) = conn.lock_handle().await {
+            locked.remove_progress_handler();
+        }
+    }
+
+    result
+}
+
+async fn execute_browse_page_on_conn(
+    conn: &mut sqlx::SqliteConnection,
+    payload: Option<GetDesignsPayload>,
+    cancel: Option<&(Arc<AtomicU64>, u64)>,
 ) -> Result<BrowseDesignsPageResult, String> {
     let payload = payload.unwrap_or_default();
     let page = payload.page.unwrap_or(1).max(1);
@@ -122,9 +212,13 @@ pub(crate) async fn get_designs_page_with_pool(
     push_browse_filters(&mut count_builder, &payload);
     let total: i64 = count_builder
         .build_query_scalar()
-        .fetch_one(pool)
+        .fetch_one(&mut *conn)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| map_browse_query_error(e, cancel))?;
+
+    if is_browse_superseded(cancel) {
+        return Err(format!("{SEARCH_CANCELLED_PREFIX} superseded after count"));
+    }
 
     let total_pages = if total == 0 {
         1
@@ -146,9 +240,15 @@ pub(crate) async fn get_designs_page_with_pool(
 
     let page_ids: Vec<i64> = ids_builder
         .build_query_scalar()
-        .fetch_all(pool)
+        .fetch_all(&mut *conn)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| map_browse_query_error(e, cancel))?;
+
+    if is_browse_superseded(cancel) {
+        return Err(format!(
+            "{SEARCH_CANCELLED_PREFIX} superseded after page ids"
+        ));
+    }
 
     if page_ids.is_empty() {
         return Ok(BrowseDesignsPageResult {
@@ -208,9 +308,9 @@ pub(crate) async fn get_designs_page_with_pool(
 
     let rows = agg_builder
         .build_query_as::<BrowseDesignSummaryRow>()
-        .fetch_all(pool)
+        .fetch_all(&mut *conn)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| map_browse_query_error(e, cancel))?;
 
     let items = rows
         .into_iter()

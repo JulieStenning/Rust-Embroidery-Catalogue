@@ -36,6 +36,8 @@ import {
   getBackupViewModel,
   getBrowseDesignPreviews,
   getBrowseDesigns,
+  cancelBrowseSearch,
+  SEARCH_CANCELLED_PREFIX,
   getBrowseProjects,
   getBrowseTags,
   getDbStats,
@@ -253,24 +255,44 @@ describe("commandAdapter getBrowseDesigns", () => {
     expect(result.items[1].rating).toBe(5);
   });
 
-  it("falls back to mock data when the command rejects", async () => {
-    mockReject(new Error("not available"));
+  it("returns an error response (never mock data) when the command rejects", async () => {
+    mockReject(new Error("pool timed out"));
 
     const result = await getBrowseDesigns();
 
-    expect(result.source).toBe("mock");
-    expect(result.items).toHaveLength(3);
-    // Mock items use seeded tags.
-    expect(result.items[0].tags.length).toBeGreaterThan(0);
+    expect(result.source).toBe("error");
+    expect(result.items).toEqual([]);
+    expect(result.total).toBe(0);
+    expect(result.error).toContain("pool timed out");
   });
 
-  it("falls back to mock data when the command returns a non-array", async () => {
+  it("returns a cancelled response when the backend reports SEARCH_CANCELLED", async () => {
+    mockReject(new Error(`${SEARCH_CANCELLED_PREFIX} browse query superseded`));
+
+    const result = await getBrowseDesigns();
+
+    expect(result.source).toBe("cancelled");
+    expect(result.cancelled).toBe(true);
+    expect(result.items).toEqual([]);
+    expect(result.error).toBeUndefined();
+  });
+
+  it("returns an error response when the command returns a non-array", async () => {
     invokeMock.mockResolvedValue(null);
 
     const result = await getBrowseDesigns();
 
-    expect(result.source).toBe("mock");
-    expect(result.items).toHaveLength(3);
+    expect(result.source).toBe("error");
+    expect(result.items).toEqual([]);
+    expect(result.error).toBeTruthy();
+  });
+
+  it("invokes cancel_browse_search via cancelBrowseSearch", async () => {
+    invokeMock.mockResolvedValue(undefined);
+
+    await cancelBrowseSearch();
+
+    expect(invokeMock).toHaveBeenCalledWith("cancel_browse_search");
   });
 });
 

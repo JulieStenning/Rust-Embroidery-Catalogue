@@ -677,8 +677,19 @@ pub(crate) fn push_general_search_clause(
                 query_builder.push("NOT (");
             }
 
+            // When both file name and folder name are searched with an unanchored
+            // non-extension pattern (`%term%` / `%term`), `d.filepath` already
+            // contains `d.filename`, so a single `LOWER(d.filepath) LIKE ?`
+            // predicate is mathematically equivalent and lets SQLite scan the
+            // compact 3-column covering index `ix_designs_filepath_lower` instead
+            // of a much larger multi-column sort index.
+            let collapse_file_into_folder = search_file
+                && search_folder
+                && token.extension.is_none()
+                && pattern.starts_with('%');
+
             let mut added = false;
-            if search_file {
+            if search_file && !collapse_file_into_folder {
                 if let Some(ref ext) = token.extension {
                     if token.is_extension {
                         // Pure extension filter (e.g. *.pes, .pes, or bare pes)

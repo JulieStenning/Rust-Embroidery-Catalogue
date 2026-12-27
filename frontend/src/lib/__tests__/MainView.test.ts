@@ -44,6 +44,7 @@ import { browseSessionStore } from "../stores/browseSessionStore.js";
 const adapterMock = vi.hoisted(() => ({
   // Browse
   getBrowseDesigns: vi.fn(),
+  cancelBrowseSearch: vi.fn(),
   getDesignIds: vi.fn(),
   getBrowseDesignPreviews: vi.fn(),
   getBrowseProjects: vi.fn(),

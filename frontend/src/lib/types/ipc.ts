@@ -1235,6 +1235,7 @@ export interface AdapterBrowseDesignsPageResponse {
   total_pages: number;
   items: BrowseDesignSummaryWire[];
   error?: string;
+  cancelled?: boolean;
 }
 
 export interface AdapterDeleteOrphansResponse {

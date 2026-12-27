@@ -2423,14 +2423,17 @@ fn push_general_search_clause_adds_file_and_tag_and_folder_search() {
     push_general_search_clause(&mut builder, true, true, true, &groups);
 
     let sql = builder.sql();
-    assert!(sql.as_str().contains("LOWER(d.filename) LIKE"));
+    // When both file and folder are searched with an unanchored non-extension
+    // pattern (`%rose%`), filename is collapsed into filepath so SQLite uses
+    // the compact `ix_designs_filepath_lower` covering index.
+    assert!(!sql.as_str().contains("LOWER(d.filename) LIKE"));
     assert!(sql.as_str().contains("design_tags"));
     assert!(sql.as_str().contains("LOWER(tags.description) LIKE"));
     // Folder search matches the canonical relative filepath directly.
     assert!(sql.as_str().contains("LOWER(d.filepath) LIKE"));
     assert!(sql.as_str().contains("LIKE "));
-    // The bind values are stored as parameters, so count the `?` placeholders.
-    assert!(sql.as_str().matches("LIKE ").count() >= 3);
+    // Tags + collapsed filepath = 2 LIKE predicates.
+    assert_eq!(sql.as_str().matches("LIKE ").count(), 2);
 }
 
 #[test]
@@ -4359,4 +4362,104 @@ async fn browse_query_plans_use_covering_indexes_without_table_scans_or_temp_btr
             "expected COVERING INDEX for `{sql}`, got: {joined}"
         );
     }
+}
+
+#[test]
+fn push_general_search_clause_collapses_file_into_folder_for_unanchored_terms_only() {
+    use super::browse_query::{parse_general_search_groups, push_general_search_clause};
+
+    // Unanchored bare term with file + folder + tags collapses redundant filename LIKE
+    // into filepath LIKE so SQLite uses the compact `ix_designs_filepath_lower` index.
+    let mut qb = QueryBuilder::<Sqlite>::new("SELECT COUNT(*) FROM designs d WHERE ");
+    let groups = parse_general_search_groups("transport");
+    push_general_search_clause(&mut qb, true, true, true, &groups);
+    let sql_str = qb.sql();
+    let sql = sql_str.as_str();
+    assert!(
+        sql.contains("LOWER(d.filepath) LIKE"),
+        "expected filepath LIKE in `{sql}`"
+    );
+    assert!(
+        !sql.contains("LOWER(d.filename) LIKE"),
+        "expected redundant filename LIKE to be collapsed into filepath LIKE in `{sql}`"
+    );
+
+    // Prefix-anchored glob (`Sig4*`) must keep filename LIKE because `filepath`
+    // starts with the folder path rather than the filename.
+    let mut qb_prefix = QueryBuilder::<Sqlite>::new("SELECT COUNT(*) FROM designs d WHERE ");
+    let prefix_groups = parse_general_search_groups("Sig4*");
+    push_general_search_clause(&mut qb_prefix, true, false, true, &prefix_groups);
+    let prefix_sql_str = qb_prefix.sql();
+    let prefix_sql = prefix_sql_str.as_str();
+    assert!(
+        prefix_sql.contains("LOWER(d.filename) LIKE"),
+        "expected prefix-anchored glob to retain filename LIKE in `{prefix_sql}`"
+    );
+    assert!(
+        prefix_sql.contains("LOWER(d.filepath) LIKE"),
+        "expected prefix-anchored glob to retain filepath LIKE in `{prefix_sql}`"
+    );
+
+    // Extension token (`*.pes`) must keep the filename + design_files branch.
+    let mut qb_ext = QueryBuilder::<Sqlite>::new("SELECT COUNT(*) FROM designs d WHERE ");
+    let ext_groups = parse_general_search_groups("*.pes");
+    push_general_search_clause(&mut qb_ext, true, false, true, &ext_groups);
+    let ext_sql_str = qb_ext.sql();
+    let ext_sql = ext_sql_str.as_str();
+    assert!(
+        ext_sql.contains("LOWER(d.filename) LIKE") && ext_sql.contains("design_files"),
+        "expected extension search to retain filename and design_files lookup in `{ext_sql}`"
+    );
+}
+
+#[tokio::test]
+async fn get_designs_page_with_cancellation_aborts_superseded_and_restores_connection() {
+    use super::browse::{get_designs_page_with_cancellation, SEARCH_CANCELLED_PREFIX};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Arc;
+
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .expect("connect in-memory sqlite");
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .expect("run migrations");
+
+    sqlx::query("INSERT INTO designs (filename, filepath) VALUES (?, ?)")
+        .bind("train.pes")
+        .bind("Transport/train.pes")
+        .execute(&pool)
+        .await
+        .expect("seed design");
+
+    let generation = Arc::new(AtomicU64::new(5));
+
+    // 1. Superseded generation aborts immediately with SEARCH_CANCELLED prefix.
+    let cancelled =
+        get_designs_page_with_cancellation(&pool, None, Some((Arc::clone(&generation), 4))).await;
+    let err = cancelled.expect_err("superseded generation must return cancellation error");
+    assert!(
+        err.starts_with(SEARCH_CANCELLED_PREFIX),
+        "expected SEARCH_CANCELLED prefix, got: {err}"
+    );
+
+    // 2. Matching generation succeeds and removes its progress handler on return.
+    let ok_page =
+        get_designs_page_with_cancellation(&pool, None, Some((Arc::clone(&generation), 5)))
+            .await
+            .expect("matching generation should succeed");
+    assert_eq!(ok_page.total, 1);
+    assert_eq!(ok_page.items[0].filename, "train.pes");
+
+    // 3. Advance generation and run an uncancelled query on the same single-connection
+    //    pool — if the progress handler had leaked onto the connection, this would fail
+    //    with SQLITE_INTERRUPT.
+    generation.fetch_add(1, Ordering::SeqCst);
+    let follow_up = get_designs_page_with_pool(&pool, None)
+        .await
+        .expect("pooled connection must have progress handler removed after browse query");
+    assert_eq!(follow_up.total, 1);
 }
