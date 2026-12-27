@@ -1425,9 +1425,7 @@ describe("browse to design detail round-trip caching", () => {
     await fireEvent.click(backButton);
     fireEvent(window, new HashChangeEvent("hashchange"));
 
-    expect(
-      await screen.findByRole("heading", { name: "Browse Designs" })
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Browse Designs" })).toBeInTheDocument();
     expect(screen.getByText("tulip.pes")).toBeInTheDocument();
     await tick();
 

@@ -835,6 +835,58 @@ test.describe("selection and bulk toolbar", () => {
     await expect(topCheckbox).toBeChecked();
     await page.getByRole("button", { name: "Clear selection" }).click();
   });
+
+  test("enlarged corner hit zone, Ctrl+click, Shift+click range, and persistence on detail round-trip", async ({
+    page,
+  }) => {
+    await openBrowse(page);
+    await search(page, "Cake 3");
+    const header = selectionHeader(page);
+    const cards = browseCards(page);
+    await expect(cards).toHaveCount(4);
+
+    // Clicking the padded corner hit zone (near its bottom-right inner edge, outside the checkbox box)
+    // toggles selection without navigating away from Browse.
+    const firstZone = cards.nth(0).getByTestId("browse-card-checkbox-zone");
+    const zoneBox = await firstZone.boundingBox();
+    expect(zoneBox).not.toBeNull();
+    expect(zoneBox!.width).toBeGreaterThanOrEqual(40);
+    expect(zoneBox!.height).toBeGreaterThanOrEqual(40);
+    await firstZone.click({
+      position: { x: Math.floor(zoneBox!.width - 4), y: Math.floor(zoneBox!.height - 4) },
+    });
+    await expect(page.getByRole("heading", { name: "Browse Designs" })).toBeVisible();
+    await expect(header).toContainText("1 of 4 selected");
+    await expect(cards.nth(0)).toHaveAttribute("data-selected", "true");
+
+    // Shift+clicking the 3rd card body selects cards 1..3 without navigating.
+    await cards
+      .nth(2)
+      .locator("button.browse-card-link")
+      .click({ modifiers: ["Shift"] });
+    await expect(page.getByRole("heading", { name: "Browse Designs" })).toBeVisible();
+    await expect(header).toContainText("3 of 4 selected");
+
+    // Ctrl+clicking the 2nd card body toggles it off without navigating.
+    await cards
+      .nth(1)
+      .locator("button.browse-card-link")
+      .click({ modifiers: ["Control"] });
+    await expect(header).toContainText("2 of 4 selected");
+    await expect(cards.nth(1)).toHaveAttribute("data-selected", "false");
+
+    // Plain-clicking the 4th card opens Design Detail, and returning via Back keeps cards 1 & 3 checked.
+    await cards.nth(3).locator("button.browse-card-link").click();
+    await expect(page).toHaveURL(/#\/designs\/\d+/);
+    await page.getByRole("button", { name: /Back to Browse/i }).click();
+    await expect(page.getByRole("heading", { name: "Browse Designs" })).toBeVisible();
+    await expect(header).toContainText("2 of 4 selected");
+    await expect(cards.nth(0)).toHaveAttribute("data-selected", "true");
+    await expect(cards.nth(2)).toHaveAttribute("data-selected", "true");
+
+    await page.getByRole("button", { name: "Clear selection" }).click();
+    await expect(header).toContainText("0 of 4 selected");
+  });
 });
 
 test.describe("pagination", () => {

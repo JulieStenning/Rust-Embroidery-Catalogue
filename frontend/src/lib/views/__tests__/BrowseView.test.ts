@@ -3483,6 +3483,134 @@ describe("BrowseView", () => {
       expect(callSizes).toEqual([50, 50, 20]);
     });
   });
+
+  // =========================================================================
+  // 20. Enhanced card selection: Ctrl/Shift-click, corner hit zone & persistence
+  // =========================================================================
+  describe("enhanced card selection (Shift/Ctrl & session persistence)", () => {
+    it("toggles selection on Ctrl+click and Meta+click without navigating, while plain click opens detail", async () => {
+      adapterMocks.getBrowseDesigns.mockResolvedValue(
+        listResponse([
+          design({ id: 1, filename: "alpha.pes" }),
+          design({ id: 2, filename: "beta.pes" }),
+        ])
+      );
+
+      const { navigateTo } = renderBrowse();
+      await screen.findByText("alpha.pes");
+
+      const cards = Array.from(document.querySelectorAll("article.browse-card"));
+      const cardButtons = Array.from(document.querySelectorAll("button.browse-card-link"));
+      expect(cards).toHaveLength(2);
+      expect(document.querySelectorAll('[data-testid="browse-card-checkbox-zone"]')).toHaveLength(
+        2
+      );
+
+      // Ctrl+click selects the first card without navigating.
+      await fireEvent.click(cardButtons[0], { ctrlKey: true });
+      expect(navigateTo).not.toHaveBeenCalled();
+      expect(screen.getByText("1 design selected")).toBeInTheDocument();
+      expect(cards[0]).toHaveAttribute("data-selected", "true");
+      expect(cards[0]).toHaveClass("browse-card-selected");
+
+      // Meta+click toggles the second card on without navigating.
+      await fireEvent.click(cardButtons[1], { metaKey: true });
+      expect(navigateTo).not.toHaveBeenCalled();
+      expect(screen.getByText("2 designs selected")).toBeInTheDocument();
+
+      // Ctrl+click again deselects the first card.
+      await fireEvent.click(cardButtons[0], { ctrlKey: true });
+      expect(screen.getByText("1 design selected")).toBeInTheDocument();
+      expect(cards[0]).toHaveAttribute("data-selected", "false");
+
+      // Plain click still opens Design Detail even when designs are selected.
+      await fireEvent.click(cardButtons[0]);
+      expect(navigateTo).toHaveBeenCalledWith("#/designs/1");
+    });
+
+    it("supports Shift+click range selection and deselection across checkboxes and cards", async () => {
+      adapterMocks.getBrowseDesigns.mockResolvedValue(
+        listResponse([
+          design({ id: 10, filename: "d1.pes" }),
+          design({ id: 20, filename: "d2.pes" }),
+          design({ id: 30, filename: "d3.pes" }),
+          design({ id: 40, filename: "d4.pes" }),
+          design({ id: 50, filename: "d5.pes" }),
+        ])
+      );
+
+      const { navigateTo } = renderBrowse();
+      await screen.findByText("d5.pes");
+
+      const checkboxes = Array.from(
+        document.querySelectorAll<HTMLInputElement>(".browse-design-checkbox")
+      );
+      const cardButtons = Array.from(document.querySelectorAll("button.browse-card-link"));
+
+      // Click card 2 checkbox to set anchor at id=20.
+      await fireEvent.click(checkboxes[1]);
+      expect(screen.getByText("1 design selected")).toBeInTheDocument();
+
+      // Shift+click card 5 body selects ids 20, 30, 40, 50 without navigating.
+      await fireEvent.click(cardButtons[4], { shiftKey: true });
+      expect(navigateTo).not.toHaveBeenCalled();
+      expect(screen.getByText("4 designs selected")).toBeInTheDocument();
+      expect(checkboxes.map((cb) => cb.checked)).toEqual([false, true, true, true, true]);
+
+      // Shift+click card 3 checkbox (currently checked) deselects range 30..50 (anchor was 50).
+      await fireEvent.click(checkboxes[2], { shiftKey: true });
+      expect(screen.getByText("1 design selected")).toBeInTheDocument();
+      expect(checkboxes.map((cb) => cb.checked)).toEqual([false, true, false, false, false]);
+    });
+
+    it("preserves checked designs across unmount/remount and dirty reloads, pruning deleted IDs", async () => {
+      const items = [
+        design({ id: 1, filename: "one.pes" }),
+        design({ id: 2, filename: "two.pes" }),
+        design({ id: 3, filename: "three.pes" }),
+      ];
+      adapterMocks.getBrowseDesigns.mockResolvedValue(listResponse(items));
+
+      const first = renderBrowse();
+      await screen.findByText("three.pes");
+
+      const checkboxes = Array.from(
+        document.querySelectorAll<HTMLInputElement>(".browse-design-checkbox")
+      );
+      await fireEvent.click(checkboxes[0]);
+      await fireEvent.click(checkboxes[2]);
+      expect(screen.getByText("2 designs selected")).toBeInTheDocument();
+      expect(get(browseSessionStore).selectedIds.sort()).toEqual([1, 3]);
+
+      // Simulate navigating to Design Detail (unmount) and returning cleanly.
+      first.unmount();
+
+      const second = renderBrowse();
+      await waitFor(() => {
+        expect(second.container.querySelectorAll(".browse-design-checkbox")).toHaveLength(3);
+      });
+      expect(within(second.container).getByText("2 designs selected")).toBeInTheDocument();
+      const restoredBoxes = Array.from(
+        second.container.querySelectorAll<HTMLInputElement>(".browse-design-checkbox")
+      );
+      expect(restoredBoxes.map((cb) => cb.checked)).toEqual([true, false, true]);
+
+      // Simulate editing/deleting design 3 in Design Detail (marks dirty & removes ID).
+      second.unmount();
+      browseSessionStore.removeDesignId(3);
+      browseSessionStore.markDesignsDirty();
+      adapterMocks.getBrowseDesigns.mockResolvedValue(listResponse([items[0], items[1]]));
+
+      const third = renderBrowse();
+      await waitFor(() => {
+        expect(within(third.container).getByText("1 design selected")).toBeInTheDocument();
+      });
+      const afterReloadBoxes = Array.from(
+        third.container.querySelectorAll<HTMLInputElement>(".browse-design-checkbox")
+      );
+      expect(afterReloadBoxes.map((cb) => cb.checked)).toEqual([true, false]);
+    });
+  });
 });
 
 // Helper to select the first page items.

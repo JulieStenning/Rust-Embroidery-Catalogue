@@ -1,6 +1,11 @@
 # Bulk Tagging Guide
 
-To manage tags or projects across multiple designs, open [Browse](#/browse) and select the checkboxes on one or more design cards. An action bar appears at the bottom of the window with bulk actions.
+To manage tags or projects across multiple designs, open [Browse](#/browse) and select one or more design cards. An action bar appears at the bottom of the window with bulk actions.
+
+- **Single card**: Click the top-left corner checkbox, or hold **Ctrl** and click anywhere on the card.
+- **Range**: Select a starting card, then hold **Shift** and click another card (or its checkbox) to select or deselect every card in between.
+- **Row or page**: Use the row checkbox on the left of a row, or click **Select all on page**.
+- **Inspecting details**: Clicking a card normally still opens its details; your ticked selections are kept when you return to [Browse](#/browse).
 
 ---
 

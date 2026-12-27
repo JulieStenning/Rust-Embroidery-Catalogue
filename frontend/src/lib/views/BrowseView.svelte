@@ -107,6 +107,8 @@
   let browseAdditionalFiltersOpen = $state(false);
   /** @type {SvelteSet<number>} */
   let browseSelectedIds = $state(new SvelteSet());
+  /** @type {number | null} */
+  let lastSelectedAnchorId = $state(null);
   /** @type {HTMLDivElement | null} */
   let browseBulkBarNode = $state(null);
   let browseBulkModalOpen = $state(false);
@@ -322,6 +324,14 @@
           : [];
         browseFilterReferenceLoaded = true;
       }
+      if (Array.isArray(snap.selectedIds) && snap.selectedIds.length > 0) {
+        browseSelectedIds = new SvelteSet(
+          snap.selectedIds.map(Number).filter((id) => Number.isFinite(id) && id > 0)
+        );
+      }
+      if (snap.lastSelectedAnchorId != null && Number.isFinite(Number(snap.lastSelectedAnchorId))) {
+        lastSelectedAnchorId = Number(snap.lastSelectedAnchorId);
+      }
     }
     browseSessionStore.patchSession({
       filters: cloneBrowseFilters(browseFilters),
@@ -343,6 +353,8 @@
       sourceFilterOptions: browseSourceFilterOptions,
       hoopFilterOptions: browseHoopFilterOptions,
       filterReferenceLoaded: browseFilterReferenceLoaded,
+      selectedIds: Array.from(browseSelectedIds),
+      lastSelectedAnchorId,
     });
   });
 
@@ -472,6 +484,8 @@
   function clearBrowseFilters() {
     browseFilters = defaultBrowseFilters();
     browseCurrentPage = 1;
+    browseSelectedIds.clear();
+    lastSelectedAnchorId = null;
     // A deliberate reset should not resurrect stale browse context on remount.
     browseSessionStore.clear();
     loadBrowseItems(true);
@@ -838,6 +852,7 @@
     }
     browseCurrentPage = 1;
     browseSelectedIds.clear();
+    lastSelectedAnchorId = null;
     loadBrowseItems(true);
   }
 
@@ -857,9 +872,37 @@
   /**
    * @param {number | string} id
    * @param {boolean} checked
+   * @param {{ shiftKey?: boolean }} [options]
    */
-  function toggleBrowseCardSelection(id, checked) {
+  function toggleBrowseCardSelection(id, checked, options = {}) {
     const targetId = Number(id);
+    if (!Number.isFinite(targetId)) return;
+
+    if (options?.shiftKey && lastSelectedAnchorId !== null) {
+      const anchorIndex = browsePageItems.findIndex((item) => item.id === lastSelectedAnchorId);
+      const targetIndex = browsePageItems.findIndex((item) => item.id === targetId);
+      if (anchorIndex !== -1 && targetIndex !== -1) {
+        const start = Math.min(anchorIndex, targetIndex);
+        const end = Math.max(anchorIndex, targetIndex);
+        for (let i = start; i <= end; i++) {
+          const itemId = browsePageItems[i].id;
+          if (checked) {
+            if (
+              browseSelectedIds.size >= BROWSE_BULK_DELETE_MAX &&
+              !browseSelectedIds.has(itemId)
+            ) {
+              break;
+            }
+            browseSelectedIds.add(itemId);
+          } else {
+            browseSelectedIds.delete(itemId);
+          }
+        }
+        lastSelectedAnchorId = targetId;
+        return;
+      }
+    }
+
     if (checked) {
       // Silently ignore if at the selection cap and not already selected
       if (browseSelectedIds.size >= BROWSE_BULK_DELETE_MAX && !browseSelectedIds.has(targetId)) {
@@ -869,6 +912,7 @@
     } else {
       browseSelectedIds.delete(targetId);
     }
+    lastSelectedAnchorId = targetId;
   }
 
   /** @param {boolean} checked */
@@ -1230,12 +1274,14 @@
       addToast(result.errors?.[0] || "Bulk delete failed.", "error");
     }
     browseSelectedIds.clear();
+    lastSelectedAnchorId = null;
     browseDeleteConfirmOpen = false;
     loadBrowseItems(true, true);
   }
 
   function clearBrowseSelection() {
     browseSelectedIds.clear();
+    lastSelectedAnchorId = null;
   }
 
   /** @param {BrowseDesignCard} item @param {HTMLElement | null} summaryNode */
@@ -1368,6 +1414,17 @@
       closeBrowseCardProjectDropdowns();
       return;
     }
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!browseSelectionLocked) {
+        const targetId = Number(item.id);
+        toggleBrowseCardSelection(targetId, !browseSelectedIds.has(targetId), {
+          shiftKey: event.shiftKey,
+        });
+      }
+      return;
+    }
     openDesignDetail(item);
   }
 
@@ -1456,11 +1513,15 @@
   });
 
   $effect(() => {
+    if (!browseHasLoaded || browseLoading) return;
     const validIds = new Set(browseItems.map((item) => item.id));
     for (const id of browseSelectedIds) {
       if (!validIds.has(id)) {
         browseSelectedIds.delete(id);
       }
+    }
+    if (lastSelectedAnchorId !== null && !validIds.has(lastSelectedAnchorId)) {
+      lastSelectedAnchorId = null;
     }
   });
 
@@ -1596,6 +1657,7 @@
         totalPages={browseTotalPages}
         onPageChange={(/** @type {number} */ page) => {
           browseCurrentPage = page;
+          lastSelectedAnchorId = null;
           loadBrowseItems(true);
         }}
         disabled={browseLoading || busyActive}

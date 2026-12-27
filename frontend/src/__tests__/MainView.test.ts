@@ -160,7 +160,9 @@ describe("MainView.svelte", () => {
       expect(screen.getByText("Batch Operations")).toHaveAttribute("aria-disabled", "true");
       expect(screen.getByText("System")).toHaveAttribute("aria-disabled", "true");
       // Brand & Footer
-      expect(screen.getByRole("link", { name: /Embroidery Catalogue/i }).className).toContain("menu-link-disabled");
+      expect(screen.getByRole("link", { name: /Embroidery Catalogue/i }).className).toContain(
+        "menu-link-disabled"
+      );
       expect(screen.getByText("About")).toHaveAttribute("aria-disabled", "true");
       expect(screen.getByText("About").className).toContain("menu-link-disabled");
       expect(screen.getByText("Licence")).toHaveAttribute("aria-disabled", "true");

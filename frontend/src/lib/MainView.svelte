@@ -309,11 +309,8 @@
   >
     <span>Embroidery Catalogue</span>
     <span aria-hidden="true">•</span>
-    <a
-      href="#/about"
-      class={footerLinkClass()}
-      aria-disabled={busyActive}
-      onclick={guardNavClick}>About</a
+    <a href="#/about" class={footerLinkClass()} aria-disabled={busyActive} onclick={guardNavClick}
+      >About</a
     >
     <span aria-hidden="true">•</span>
     <a

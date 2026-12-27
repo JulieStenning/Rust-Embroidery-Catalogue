@@ -118,6 +118,8 @@ describe("HelpView", () => {
       expect(section.getByText("Sorting:")).toBeInTheDocument();
       expect(section.getByText("Fast tag verification:")).toBeInTheDocument();
       expect(section.getByText("Designs per page")).toBeInTheDocument();
+      expect(section.getByText("Ctrl+click")).toBeInTheDocument();
+      expect(section.getByText("Shift+click")).toBeInTheDocument();
 
       const searchGuideLink = section.getByRole("link", {
         name: "Read guide → Search & Filtering Guide",

@@ -58,6 +58,10 @@ export interface BrowseSessionState {
   sourceFilterOptions: string[];
   hoopFilterOptions: string[];
   filterReferenceLoaded: boolean;
+  /** Selected design IDs preserved across detail-view round-trips. */
+  selectedIds: number[];
+  /** Last single-toggled card ID used as the anchor for Shift-click range selection. */
+  lastSelectedAnchorId: number | null;
 }
 
 function defaultFilters(): BrowseFilterState {
@@ -114,6 +118,8 @@ function createInitialState(): BrowseSessionState {
     sourceFilterOptions: [],
     hoopFilterOptions: [],
     filterReferenceLoaded: false,
+    selectedIds: [],
+    lastSelectedAnchorId: null,
   };
 }
 
@@ -148,11 +154,22 @@ function createBrowseSessionStore() {
      * @param {number} designId
      */
     removeDesignId(designId: number) {
-      update((state) =>
-        state.designIds.includes(designId)
-          ? { ...state, designIds: state.designIds.filter((id) => id !== designId) }
-          : state
-      );
+      update((state) => {
+        const inDesignIds = state.designIds.includes(designId);
+        const inSelectedIds = state.selectedIds.includes(designId);
+        const isAnchor = state.lastSelectedAnchorId === designId;
+        if (!inDesignIds && !inSelectedIds && !isAnchor) return state;
+        return {
+          ...state,
+          designIds: inDesignIds
+            ? state.designIds.filter((id) => id !== designId)
+            : state.designIds,
+          selectedIds: inSelectedIds
+            ? state.selectedIds.filter((id) => id !== designId)
+            : state.selectedIds,
+          lastSelectedAnchorId: isAnchor ? null : state.lastSelectedAnchorId,
+        };
+      });
     },
 
     /**

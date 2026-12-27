@@ -2107,6 +2107,32 @@
   overflow: hidden;
 }
 
+.browse-card-selected {
+  border-color: var(--control-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--control-accent) 30%, transparent);
+}
+
+.browse-card-checkbox-zone {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0.55rem 0 0 0.55rem;
+  border-bottom-right-radius: 0.6rem;
+  transition: background-color 120ms ease;
+}
+
+.browse-card-checkbox-zone:hover {
+  background-color: color-mix(in srgb, var(--control-accent) 14%, transparent);
+}
+
+.browse-design-checkbox.ui-checkbox {
+  width: 1.15rem;
+  height: 1.15rem;
+  cursor: pointer;
+}
+
 .browse-card-link {
   display: flex;
   flex-direction: column;

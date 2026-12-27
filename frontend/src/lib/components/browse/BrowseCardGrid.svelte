@@ -22,7 +22,7 @@
    *   onCancelSearch: () => void,
    *   isBrowseRowFullySelected: (rowItems: BrowseDesignCard[]) => boolean,
    *   onToggleBrowseRowSelection: (rowItems: BrowseDesignCard[]) => void,
-   *   onToggleBrowseCardSelection: (id: number, checked: boolean) => void,
+   *   onToggleBrowseCardSelection: (id: number, checked: boolean, options?: { shiftKey?: boolean }) => void,
    *   onHandleBrowseCardOpenDetail: (event: MouseEvent, item: BrowseDesignCard) => void,
    *   onHandleBrowseCardProjectDetailsToggle: (item: BrowseDesignCard, target: HTMLDetailsElement) => void,
    *   isBrowseCardProjectChecked: (item: BrowseDesignCard, projectId: number) => boolean,
@@ -106,26 +106,50 @@
         </label>
 
         {#each rowItems as item (item.id)}
+          {@const isSelected = browseSelectedIds.has(item.id)}
           <article
-            class="browse-card border border-[var(--border-default)] bg-[var(--surface-card)] rounded-lg overflow-hidden shadow-sm flex flex-col hover:shadow transition relative"
+            class="browse-card border border-[var(--border-default)] bg-[var(--surface-card)] rounded-lg overflow-hidden shadow-sm flex flex-col hover:shadow transition relative {isSelected
+              ? 'browse-card-selected'
+              : ''}"
             data-id={item.id}
+            data-selected={isSelected ? "true" : "false"}
           >
-            <!-- Selection checkbox -->
-            <label class="absolute top-2.5 left-2.5 z-10 cursor-pointer select-none">
+            <!-- Selection checkbox with enlarged corner hit zone -->
+            <label
+              class="browse-card-checkbox-zone absolute top-0 left-0 z-10 cursor-pointer select-none"
+              data-testid="browse-card-checkbox-zone"
+            >
               <input
                 type="checkbox"
                 class="browse-design-checkbox rounded ui-checkbox"
-                checked={browseSelectedIds.has(item.id)}
-                oninput={() =>
-                  onToggleBrowseCardSelection(item.id, !browseSelectedIds.has(item.id))}
+                aria-label={`Select ${item.filename}`}
+                checked={isSelected}
+                onclick={(event) => {
+                  const nextChecked = event.currentTarget.checked;
+                  if (nextChecked !== browseSelectedIds.has(item.id)) {
+                    onToggleBrowseCardSelection(item.id, nextChecked, {
+                      shiftKey: event.shiftKey,
+                    });
+                  }
+                }}
+                oninput={(event) => {
+                  const nextChecked = event.currentTarget.checked;
+                  if (nextChecked !== browseSelectedIds.has(item.id)) {
+                    onToggleBrowseCardSelection(item.id, nextChecked, { shiftKey: false });
+                  }
+                }}
                 disabled={browseSelectionLocked ||
-                  (browseSelectedIds.size >= browseBulkDeleteMax &&
-                    !browseSelectedIds.has(item.id))}
+                  (browseSelectedIds.size >= browseBulkDeleteMax && !isSelected)}
               />
             </label>
 
             <button
               class="browse-card-link w-full text-left flex flex-col flex-1"
+              onmousedown={(event) => {
+                if (event.shiftKey) {
+                  event.preventDefault();
+                }
+              }}
               onclick={(event) => onHandleBrowseCardOpenDetail(event, item)}
             >
               {#if item.isMasterOnly}
