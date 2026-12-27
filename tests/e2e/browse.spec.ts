@@ -853,9 +853,14 @@ test.describe("selection and bulk toolbar", () => {
     expect(zoneBox!.width).toBeGreaterThanOrEqual(40);
     expect(zoneBox!.height).toBeGreaterThanOrEqual(40);
     await firstZone.click({
-      position: { x: Math.floor(zoneBox!.width - 4), y: Math.floor(zoneBox!.height - 4) },
+      position: {
+        x: Math.floor(zoneBox!.width - 4),
+        y: Math.floor(zoneBox!.height - 4),
+      },
     });
-    await expect(page.getByRole("heading", { name: "Browse Designs" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Browse Designs" }),
+    ).toBeVisible();
     await expect(header).toContainText("1 of 4 selected");
     await expect(cards.nth(0)).toHaveAttribute("data-selected", "true");
 
@@ -864,7 +869,9 @@ test.describe("selection and bulk toolbar", () => {
       .nth(2)
       .locator("button.browse-card-link")
       .click({ modifiers: ["Shift"] });
-    await expect(page.getByRole("heading", { name: "Browse Designs" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Browse Designs" }),
+    ).toBeVisible();
     await expect(header).toContainText("3 of 4 selected");
 
     // Ctrl+clicking the 2nd card body toggles it off without navigating.
@@ -879,7 +886,9 @@ test.describe("selection and bulk toolbar", () => {
     await cards.nth(3).locator("button.browse-card-link").click();
     await expect(page).toHaveURL(/#\/designs\/\d+/);
     await page.getByRole("button", { name: /Back to Browse/i }).click();
-    await expect(page.getByRole("heading", { name: "Browse Designs" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Browse Designs" }),
+    ).toBeVisible();
     await expect(header).toContainText("2 of 4 selected");
     await expect(cards.nth(0)).toHaveAttribute("data-selected", "true");
     await expect(cards.nth(2)).toHaveAttribute("data-selected", "true");
@@ -1626,5 +1635,41 @@ test.describe("batch mutations", () => {
         '[aria-label="Unverified"]',
       ),
     ).toHaveCount(0);
+  });
+});
+
+test.describe("responsive grid columns", () => {
+  test("scales the browse grid up to 7 columns on wide viewports", async ({
+    page,
+  }) => {
+    await openBrowse(page);
+    const originalSize = await page.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }));
+
+    try {
+      await expect(page.locator("main")).toHaveClass(/max-w-\[1800px\]/);
+
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await expect(page.locator(".browse-grid-row").first()).toHaveAttribute(
+        "style",
+        /repeat\(5, minmax\(0(?:px)?, 1fr\)\)/,
+      );
+
+      await page.setViewportSize({ width: 1440, height: 800 });
+      await expect(page.locator(".browse-grid-row").first()).toHaveAttribute(
+        "style",
+        /repeat\(6, minmax\(0(?:px)?, 1fr\)\)/,
+      );
+
+      await page.setViewportSize({ width: 1700, height: 800 });
+      await expect(page.locator(".browse-grid-row").first()).toHaveAttribute(
+        "style",
+        /repeat\(7, minmax\(0(?:px)?, 1fr\)\)/,
+      );
+    } finally {
+      await page.setViewportSize(originalSize);
+    }
   });
 });

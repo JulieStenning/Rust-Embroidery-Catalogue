@@ -157,6 +157,8 @@
   const BROWSE_BREAKPOINT_SM = 640;
   const BROWSE_BREAKPOINT_MD = 768;
   const BROWSE_BREAKPOINT_LG = 1024;
+  const BROWSE_BREAKPOINT_XL = 1360;
+  const BROWSE_BREAKPOINT_2XL = 1600;
   const BROWSE_ROW_SELECTOR_WIDTH = 28;
   /** Debounce delay (ms) before a live `q` keystroke re-queries the backend. */
   const BROWSE_Q_DEBOUNCE_MS = 250;
@@ -940,6 +942,12 @@
   /** @param {number} width */
   function estimateBrowseColumnsFromWidth(width) {
     const normalizedWidth = Number(width) || 0;
+    if (normalizedWidth >= BROWSE_BREAKPOINT_2XL) {
+      return 7;
+    }
+    if (normalizedWidth >= BROWSE_BREAKPOINT_XL) {
+      return 6;
+    }
     if (normalizedWidth >= BROWSE_BREAKPOINT_LG) {
       return 5;
     }

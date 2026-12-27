@@ -32,6 +32,7 @@
   let currentRoute = $state("");
   let previousRoute = $state("");
   let currentUiKind = $derived(resolveCurrentUiKind(currentRoute));
+  let shellWidthClass = $derived(currentUiKind === "browse" ? "max-w-[1800px]" : "max-w-7xl");
 
   // Global UI lock: while any long-running task (import, backup/restore,
   // bulk tagging, storage migration, …) is active, navigation and the footer
@@ -173,7 +174,9 @@
 <svelte:window onhashchange={syncRouteFromHash} />
 
 <nav class="menu-shell text-white shadow font-sans">
-  <div class="menu-shell-inner max-w-7xl mx-auto flex items-center justify-between px-4 py-3">
+  <div
+    class={`menu-shell-inner ${shellWidthClass} mx-auto flex items-center justify-between px-4 py-3`}
+  >
     <div class="menu-primary-group flex items-center gap-4">
       <a
         href="#/designs"
@@ -234,7 +237,7 @@
   </div>
 </nav>
 
-<main class="max-w-7xl mx-auto px-4 py-6 font-sans">
+<main class={`${shellWidthClass} mx-auto px-4 py-6 font-sans`}>
   {#if showBackButton}
     <div class="ui-action-button-group flex flex-wrap gap-2 mb-4 no-print">
       <button
@@ -303,7 +306,7 @@
   {/if}
 </main>
 
-<footer class="max-w-7xl mx-auto px-4 pb-6 text-xs text-[var(--text-muted)]">
+<footer class={`${shellWidthClass} mx-auto px-4 pb-6 text-xs text-[var(--text-muted)]`}>
   <div
     class="border-t border-[var(--border-default)] pt-4 flex flex-wrap items-center gap-x-3 gap-y-1"
   >

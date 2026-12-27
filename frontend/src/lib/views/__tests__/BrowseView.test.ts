@@ -2484,7 +2484,27 @@ describe("BrowseView", () => {
   // -------------------------------------------------------------------------
 
   describe("grid & responsive layout", () => {
-    it("uses 5 columns on large screens (>= 1024)", async () => {
+    it("uses 7 columns on extra-wide screens (>= 1600)", async () => {
+      await setWindowWidth(1700);
+      renderBrowse();
+      await settle();
+
+      const row = document.querySelector(".browse-grid-row");
+      const style = (row as HTMLElement).getAttribute("style");
+      expect(style).toContain("repeat(7, minmax(0, 1fr))");
+    });
+
+    it("uses 6 columns on wide screens (1360-1599)", async () => {
+      await setWindowWidth(1440);
+      renderBrowse();
+      await settle();
+
+      const row = document.querySelector(".browse-grid-row");
+      const style = (row as HTMLElement).getAttribute("style");
+      expect(style).toContain("repeat(6, minmax(0, 1fr))");
+    });
+
+    it("uses 5 columns on large screens (1024-1359)", async () => {
       await setWindowWidth(1200);
       renderBrowse();
       await settle();
@@ -2545,6 +2565,13 @@ describe("BrowseView", () => {
       row = document.querySelector(".browse-grid-row");
       style = (row as HTMLElement).getAttribute("style");
       expect(style).toContain("repeat(5, minmax(0, 1fr))");
+
+      await setWindowWidth(1700);
+      await tick();
+
+      row = document.querySelector(".browse-grid-row");
+      style = (row as HTMLElement).getAttribute("style");
+      expect(style).toContain("repeat(7, minmax(0, 1fr))");
     });
   });
 
