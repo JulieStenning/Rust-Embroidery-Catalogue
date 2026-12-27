@@ -931,3 +931,45 @@ fn test_numbered_monogram_frames_are_not_compressed_as_alphabet() {
     assert_eq!(result.sample_files.len(), 60);
     assert_eq!(result.compressible_files.len(), 0);
 }
+
+#[test]
+fn test_letter_and_digit_range_sheets_classify_as_non_glyph() {
+    for name in [
+        "A-F.hus",
+        "G-M.hus",
+        "N-S.hus",
+        "T-W.hus",
+        "X-Z.hus",
+        "Font_A-F.pes",
+        "0-9.hus",
+        "Numbers_0-9.pes",
+    ] {
+        assert_eq!(
+            classify_glyph_name(name),
+            GlyphCategory::NonGlyph,
+            "{name} should be classified as NonGlyph, not a single compressible glyph"
+        );
+    }
+
+    // When only range sheets remain uncatalogued in a monogram folder with a companion zip,
+    // none of them should be dropped as compressible glyphs.
+    let files = vec![
+        "F:/MachineEmbroideryDesigns/Alphabets/MES02 Ribbon Monogram/A-F.hus".to_string(),
+        "F:/MachineEmbroideryDesigns/Alphabets/MES02 Ribbon Monogram/G-M.hus".to_string(),
+        "F:/MachineEmbroideryDesigns/Alphabets/MES02 Ribbon Monogram/N-S.hus".to_string(),
+        "F:/MachineEmbroideryDesigns/Alphabets/MES02 Ribbon Monogram/T-W.hus".to_string(),
+        "F:/MachineEmbroideryDesigns/Alphabets/MES02 Ribbon Monogram/X-Z.hus".to_string(),
+    ];
+    let analysis = analyze_alphabet_folder(
+        "F:/MachineEmbroideryDesigns/Alphabets/MES02 Ribbon Monogram",
+        &files,
+        false,
+        Some(
+            "F:/MachineEmbroideryDesigns/Alphabets/MES02 Ribbon Monogram/MES02 Ribbon Monogram.zip"
+                .to_string(),
+        ),
+    );
+    assert!(!analysis.is_alphabet);
+    assert_eq!(analysis.compressible_files.len(), 0);
+    assert_eq!(analysis.sample_files.len(), 5);
+}

@@ -436,7 +436,9 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
     let mut has_font_keyword = false;
     let mut has_punctuation_token = false;
     let mut detected_letter: Option<char> = None;
+    let mut detected_letter_count = 0usize;
     let mut detected_digit: Option<char> = None;
+    let mut detected_digit_count = 0usize;
     let mut descriptive_word_count = 0usize;
 
     for &token in &tokens {
@@ -486,8 +488,10 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
             let ch = token.chars().next().unwrap();
             if ch.is_ascii_alphabetic() {
                 detected_letter = Some(ch);
+                detected_letter_count += 1;
             } else if ch.is_ascii_digit() {
                 detected_digit = Some(ch);
+                detected_digit_count += 1;
             }
         } else {
             let (is_match, ch, is_upper) = if t_lower.starts_with("upper") && token.len() == 6 {
@@ -503,6 +507,7 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
             };
             if is_match && ch.is_ascii_alphabetic() {
                 detected_letter = Some(ch);
+                detected_letter_count += 1;
                 if is_upper {
                     has_explicit_upper = true;
                 } else {
@@ -510,11 +515,18 @@ pub fn classify_glyph_name(filename: &str) -> GlyphCategory {
                 }
             } else if let Some(d) = extract_glued_digit(&t_lower) {
                 detected_digit = Some(d);
+                detected_digit_count += 1;
                 has_explicit_number = true;
             } else {
                 descriptive_word_count += 1;
             }
         }
+    }
+
+    // Multiple single-letter or single-digit tokens represent a multi-glyph sheet or range
+    // (e.g. `A-F.hus`, `G-M.hus`, `0-9.pes`), not an individual compressible glyph.
+    if detected_letter_count > 1 || detected_digit_count > 1 {
+        return GlyphCategory::NonGlyph;
     }
 
     let has_font_or_glyph_context =
