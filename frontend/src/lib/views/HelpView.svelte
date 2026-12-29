@@ -93,6 +93,13 @@
           <em>Clear all</em>.
         </li>
         <li>
+          <strong>Search tabs:</strong> Click <strong>+ New search</strong> (or press
+          <strong>Ctrl+T</strong>) to open another search tab, click <strong>⧉</strong> on the
+          active tab to duplicate a search, or click <strong>×</strong> (<strong>Ctrl+W</strong>) to
+          close a tab. Each tab keeps its own filters, page, and selections, and edits automatically
+          sync when you switch back.
+        </li>
+        <li>
           <strong>Sorting:</strong> Sort by Date Added, Date Updated, Name, Rating, Stitched, or
           <em>Folder</em> (folder order with filenames sorted A&ndash;Z).
         </li>

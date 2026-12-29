@@ -38,6 +38,17 @@ Active filter criteria appear as chips beneath the search box. Click the **✕**
 
 ---
 
+## Compare searches in multiple tabs
+
+You can keep up to 8 independent searches open at once in [Browse](#/browse):
+
+1. Click **+ New search** (or press <kbd>Ctrl+T</kbd>) above the search bar to open a new search tab.
+2. Click the duplicate icon (**⧉**) on the active tab to branch your current search and tweak filters without losing the original.
+3. Click any tab to switch between searches — each tab keeps its own filters, page, scroll position, and selections, and any tag or verification edits automatically refresh other tabs when you switch back.
+4. Click **×** on a tab (or press <kbd>Ctrl+W</kbd>) to close it.
+
+---
+
 ## Sort your results
 
 Use the **Sort by** and **Direction** dropdowns in the top-right:

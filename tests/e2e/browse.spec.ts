@@ -1735,4 +1735,41 @@ test.describe("responsive grid columns", () => {
       await page.setViewportSize(originalSize);
     }
   });
+
+  test("search tabs preserve independent searches, duplicate, and close", async ({
+    page,
+  }) => {
+    await openBrowse(page);
+
+    // Tab 1: search for "cake"
+    await search(page, "cake");
+    const firstTab = page.getByTestId("browse-search-tab").first();
+    await expect(firstTab).toContainText("cake");
+    const tab1Count = await page.locator(".browse-card").count();
+    expect(tab1Count).toBeGreaterThan(0);
+
+    // Open Tab 2 and search for "flower"
+    await page.getByTestId("browse-new-tab-btn").click();
+    await expect(page.getByTestId("browse-search-tab")).toHaveCount(2);
+    await search(page, "flower");
+    const secondTab = page.getByTestId("browse-search-tab").nth(1);
+    await expect(secondTab).toContainText("flower");
+
+    // Switch back to Tab 1 — query and results are preserved
+    await firstTab.click();
+    await expect(page.locator("#browse-q")).toHaveValue("cake");
+    await expect(page.locator(".browse-card")).toHaveCount(tab1Count);
+
+    // Duplicate Tab 1 — creates a new tab with "cake" filter
+    await page.getByTestId("browse-duplicate-tab-btn").click();
+    await expect(page.getByTestId("browse-search-tab")).toHaveCount(3);
+    await expect(page.locator("#browse-q")).toHaveValue("cake");
+
+    // Close the duplicated tab and Tab 2
+    await page.getByTestId("browse-close-tab-btn").nth(1).click();
+    await expect(page.getByTestId("browse-search-tab")).toHaveCount(2);
+    await page.getByTestId("browse-close-tab-btn").nth(1).click();
+    await expect(page.getByTestId("browse-search-tab")).toHaveCount(1);
+    await expect(page.getByTestId("browse-close-tab-btn")).toHaveCount(0);
+  });
 });

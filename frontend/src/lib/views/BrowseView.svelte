@@ -25,13 +25,14 @@
   import Pagination from "../components/Pagination.svelte";
   import SelectionHeader from "../components/SelectionHeader.svelte";
   import BrowseFilterPanel from "../components/browse/BrowseFilterPanel.svelte";
+  import BrowseSearchTabs from "../components/browse/BrowseSearchTabs.svelte";
   import BrowseSelectionBar from "../components/browse/BrowseSelectionBar.svelte";
   import BrowseCardGrid from "../components/browse/BrowseCardGrid.svelte";
   import BrowseBulkTagModal from "../components/browse/BrowseBulkTagModal.svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { splitTagsByGroup } from "../utils/tagHelpers.js";
   import { designSessionStore } from "../stores/designSessionStore.js";
-  import { browseSessionStore } from "../stores/browseSessionStore.js";
+  import { browseSessionStore, MAX_BROWSE_TABS } from "../stores/browseSessionStore.js";
   import { tagChangeStore } from "../stores/tagChangeStore.js";
   import { addToast } from "../stores/toastStore.js";
   import { busyState, beginBusy, endBusy } from "../stores/busyStore.js";
@@ -490,9 +491,118 @@
     browseCurrentPage = 1;
     browseSelectedIds.clear();
     lastSelectedAnchorId = null;
-    // A deliberate reset should not resurrect stale browse context on remount.
-    browseSessionStore.clear();
+    // Reset only the active search tab so other open tabs stay intact.
+    browseSessionStore.clearActiveTab();
     loadBrowseItems(true);
+  }
+
+  /**
+   * Synchronise BrowseView's local reactive state from the currently active
+   * tab in browseSessionStore after a tab switch, creation, duplication, or close.
+   */
+  function hydrateActiveTabFromStore() {
+    if (browseQTimer) {
+      clearTimeout(browseQTimer);
+      browseQTimer = null;
+    }
+    if (browseLoading) {
+      cancelBrowseSearch().catch(() => {});
+    }
+    browseSearchRequestId++;
+    browsePreviewRequestCounter++;
+    browseLoading = false;
+    browseError = "";
+    browseBulkModalOpen = false;
+    browseBulkProjectDropdownOpen = false;
+    browseDeleteConfirmOpen = false;
+
+    const snap = get(browseSessionStore);
+    browseFilters = cloneBrowseFilters(snap.filters);
+    browseCurrentPage = Math.max(1, Number(snap.currentPage) || 1);
+    browseTotal = Math.max(0, Number(snap.total) || 0);
+    browseTotalPages = Math.max(1, Number(snap.totalPages) || 1);
+    browseDesignIds = Array.isArray(snap.designIds) ? [...snap.designIds] : [];
+    browseDesignIdsLoadedSignature =
+      typeof snap.designIdsLoadedSignature === "string" ? snap.designIdsLoadedSignature : "";
+    browseSelectedIds = new SvelteSet(
+      (Array.isArray(snap.selectedIds) ? snap.selectedIds : [])
+        .map(Number)
+        .filter((id) => Number.isFinite(id) && id > 0)
+    );
+    lastSelectedAnchorId =
+      snap.lastSelectedAnchorId != null && Number.isFinite(Number(snap.lastSelectedAnchorId))
+        ? Number(snap.lastSelectedAnchorId)
+        : null;
+
+    if (snap.hasLoaded) {
+      browseItems = Array.isArray(snap.items) ? [...snap.items] : [];
+      browseHasLoaded = true;
+      browseLastFilterSignature =
+        typeof snap.lastFilterSignature === "string" ? snap.lastFilterSignature : "";
+      browseLastPayload = snap.lastPayload ?? null;
+      scrollRestorePending = true;
+      restoreBrowseScrollOnce();
+    } else {
+      browseItems = [];
+      browseHasLoaded = false;
+      browseLastFilterSignature = "";
+      browseLastPayload = null;
+      scrollRestorePending = true;
+      loadBrowseItems(true, true);
+    }
+  }
+
+  /** @param {string} tabId */
+  function handleSelectSearchTab(tabId) {
+    if (busyActive || browseApplyingTags) return;
+    captureBrowseScroll();
+    if (browseSessionStore.switchTab(tabId)) {
+      hydrateActiveTabFromStore();
+    }
+  }
+
+  function handleCreateSearchTab() {
+    if (busyActive || browseApplyingTags) return;
+    captureBrowseScroll();
+    if (browseSessionStore.createTab()) {
+      hydrateActiveTabFromStore();
+    }
+  }
+
+  /** @param {string} tabId */
+  function handleDuplicateSearchTab(tabId) {
+    if (busyActive || browseApplyingTags) return;
+    captureBrowseScroll();
+    if (browseSessionStore.duplicateTab(tabId)) {
+      hydrateActiveTabFromStore();
+    }
+  }
+
+  /** @param {string} tabId */
+  function handleCloseSearchTab(tabId) {
+    if (busyActive || browseApplyingTags) return;
+    captureBrowseScroll();
+    if (browseSessionStore.closeTab(tabId)) {
+      hydrateActiveTabFromStore();
+    }
+  }
+
+  /** @param {KeyboardEvent} event */
+  function handleBrowseTabKeydown(event) {
+    if (busyActive || browseApplyingTags || browseBulkModalOpen || browseDeleteConfirmOpen) {
+      return;
+    }
+    if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if (key === "t") {
+      event.preventDefault();
+      handleCreateSearchTab();
+    } else if (key === "w" && $browseSessionStore.tabs.length > 1) {
+      event.preventDefault();
+      handleCloseSearchTab($browseSessionStore.activeTabId);
+    }
   }
 
   function applyBrowseFilters() {
@@ -1170,6 +1280,7 @@
           `Updated tags for ${result.updated_count ?? result.updated} design(s).`,
           "success"
         );
+        browseSessionStore.markOtherTabsDirty();
         closeBulkTagModal(true);
         await loadBrowseItems(true, true);
       } else {
@@ -1239,6 +1350,9 @@
           : `${totalAdded} design(s) added to project(s).`,
         anyFailed ? "warning" : "success"
       );
+      if (totalAdded > 0) {
+        browseSessionStore.markOtherTabsDirty();
+      }
       closeBulkProjectModal();
       await loadBrowseItems(true, true);
     } catch (e) {
@@ -1263,6 +1377,7 @@
           `${result.verified_count ?? result.updated} design(s) marked verified.`,
           "success"
         );
+        browseSessionStore.markOtherTabsDirty();
         await loadBrowseItems(true, true);
       } else {
         addToast(result?.error || "Could not verify designs.", "error");
@@ -1287,6 +1402,7 @@
   /** @param {BulkDeleteResult} result */
   function handleBulkDeleteResult(result) {
     if (result.persisted) {
+      browseSessionStore.markOtherTabsDirty();
       let notice = `${result.deleted_count} design(s) deleted from catalogue.`;
       if (result.files_trashed > 0) {
         notice += ` ${result.files_trashed} source file(s) moved to recycle bin.`;
@@ -1379,6 +1495,7 @@
       ...browseCardProjectPendingById,
       [targetDesignId]: {},
     };
+    browseSessionStore.markOtherTabsDirty();
     await loadBrowseItems(true, true);
   }
 
@@ -1608,14 +1725,23 @@
   });
 </script>
 
-<svelte:window onresize={refreshBrowseGridColumns} />
+<svelte:window onresize={refreshBrowseGridColumns} onkeydown={handleBrowseTabKeydown} />
 
 <section class="browse-section space-y-4">
   <FirstImportSuccessBanner />
   <h1 class="ui-page-title browse-title text-2xl font-bold text-[var(--text-primary)]">
     Browse Designs
   </h1>
-  <br />
+  <BrowseSearchTabs
+    tabs={$browseSessionStore.tabs}
+    activeTabId={$browseSessionStore.activeTabId}
+    maxTabs={MAX_BROWSE_TABS}
+    disabled={busyActive || browseApplyingTags}
+    onSelectTab={handleSelectSearchTab}
+    onCreateTab={handleCreateSearchTab}
+    onDuplicateTab={handleDuplicateSearchTab}
+    onCloseTab={handleCloseSearchTab}
+  />
   <BrowseFilterPanel
     {browseFilters}
     {browseLoading}
