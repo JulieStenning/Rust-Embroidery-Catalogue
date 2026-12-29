@@ -38,6 +38,7 @@ pub mod readers;
 pub mod routes;
 pub mod services;
 pub mod settings;
+pub mod single_instance;
 pub mod state;
 pub mod utils;
 pub mod window_state;
@@ -179,6 +180,11 @@ fn browse_data_root_folder(start_dir: Option<String>) -> Result<Option<String>, 
 /// process is about to exit and be replaced).
 #[tauri::command]
 fn restart_application(app_handle: tauri::AppHandle) -> Result<bool, String> {
+    // Release the single-instance lock before requesting a restart so the
+    // relaunched process can acquire it immediately without colliding with us.
+    if let Some(guard) = app_handle.try_state::<single_instance::SingleInstanceGuard>() {
+        guard.release();
+    }
     // `request_restart` sets Tauri's restart flag and requests a clean exit;
     // the app's run loop then relaunches the same binary with the original
     // args. The command returns normally so the frontend's promise resolves
@@ -219,6 +225,19 @@ fn main() {
         Err(err) => {
             eprintln!("Failed to resolve application paths: {err}");
             std::process::exit(1);
+        }
+    };
+
+    // Enforce single-instance per data root (Dev) or machine (Installed) before
+    // opening SQLite, rotating logs, or creating a WebView2 window.
+    let single_instance_guard = match single_instance::acquire_or_notify(&app_paths) {
+        Ok(single_instance::AcquireOutcome::Acquired(guard)) => Some(guard),
+        Ok(single_instance::AcquireOutcome::AlreadyRunning { .. }) => {
+            std::process::exit(0);
+        }
+        Err(err) => {
+            eprintln!("Warning: single-instance lock unavailable ({err}); continuing startup.");
+            None
         }
     };
 
@@ -369,10 +388,18 @@ fn main() {
         tasks: TaskCoordinator::default(),
     };
 
-    let app = tauri::Builder::default()
+    let mut builder = tauri::Builder::default()
         .manage(app_state)
-        .manage(window_state::WindowStateTracker::default())
+        .manage(window_state::WindowStateTracker::default());
+    if let Some(guard) = single_instance_guard {
+        builder = builder.manage(guard);
+    }
+
+    let app = builder
         .setup(move |app| {
+            if let Some(guard) = app.try_state::<single_instance::SingleInstanceGuard>() {
+                guard.start_focus_listener(app.handle().clone());
+            }
             if let Some(main_window) = app
                 .get_webview_window("main")
                 .or_else(|| app.webview_windows().into_values().next())
@@ -801,6 +828,10 @@ fn main() {
             }
             tauri::RunEvent::Exit => {
                 tracing::info!("Embroidery Catalogue exiting.");
+                if let Some(guard) = app_handle.try_state::<single_instance::SingleInstanceGuard>()
+                {
+                    guard.release();
+                }
                 // AppState (including LogGuard) is dropped here,
                 // which flushes pending log writes to disk.
             }

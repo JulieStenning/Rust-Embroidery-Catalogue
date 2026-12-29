@@ -516,6 +516,8 @@ pub fn resolve_design_filepath(stored: &str, library_root: &Path) -> PathBuf {
 /// live on another drive without filling the system drive.
 const BOOTSTRAP_CONFIG_FILENAME: &str = "config.json";
 const WINDOW_STATE_FILENAME: &str = "window_state.json";
+const INSTANCE_LOCK_FILENAME: &str = "instance.lock";
+const INSTANCE_ENDPOINT_FILENAME: &str = "instance.port";
 
 /// Runtime bootstrap configuration for Installed mode.
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -547,6 +549,33 @@ pub fn window_state_path(paths: &AppPaths) -> PathBuf {
             .join("EmbroideryCatalogue")
             .join(WINDOW_STATE_FILENAME),
         ExecutionMode::Dev => paths.data_root.join(WINDOW_STATE_FILENAME),
+    }
+}
+
+/// Path for the single-instance OS lock file (`instance.lock`).
+///
+/// - Installed mode: stored in the platform app-data directory alongside
+///   `config.json`, ensuring only one installed instance runs at a time even
+///   during first-run setup or database recovery.
+/// - Dev mode: stored under `paths.data_root` so Playwright E2E workers using
+///   distinct `EMBROIDERY_DATA_ROOT` directories do not block each other.
+pub fn instance_lock_path(paths: &AppPaths) -> PathBuf {
+    match paths.mode {
+        ExecutionMode::Installed => app_data_base_dir()
+            .join("EmbroideryCatalogue")
+            .join(INSTANCE_LOCK_FILENAME),
+        ExecutionMode::Dev => paths.data_root.join(INSTANCE_LOCK_FILENAME),
+    }
+}
+
+/// Path for the loopback focus-wakeup endpoint metadata (`instance.port`)
+/// paired with `instance_lock_path`.
+pub fn instance_endpoint_path(paths: &AppPaths) -> PathBuf {
+    match paths.mode {
+        ExecutionMode::Installed => app_data_base_dir()
+            .join("EmbroideryCatalogue")
+            .join(INSTANCE_ENDPOINT_FILENAME),
+        ExecutionMode::Dev => paths.data_root.join(INSTANCE_ENDPOINT_FILENAME),
     }
 }
 

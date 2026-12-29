@@ -15,6 +15,7 @@ pub mod readers;
 pub mod routes;
 pub mod services;
 pub mod settings;
+pub mod single_instance;
 pub mod state;
 pub mod utils;
 pub mod window_state;
