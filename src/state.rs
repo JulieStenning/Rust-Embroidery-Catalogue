@@ -143,11 +143,29 @@ pub struct TaskCoordinator {
     pub restore_cancel_requested: AtomicBool,
     pub unmatched_scan_cancel_requested: AtomicBool,
     pub orphan_ids_cache: std::sync::RwLock<Option<Vec<i64>>>,
-    /// Monotonic generation counter for browse search queries. Each new
-    /// `get_designs` invocation or explicit `cancel_browse_search` call bumps
-    /// this counter so any in-flight SQLite scan aborts immediately via
-    /// `sqlite3_progress_handler`.
-    pub browse_search_generation: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    /// Per-window monotonic generation counters for browse search queries.
+    /// Each window (`"main"`, `"readonly-1"`, …) gets its own counter so a
+    /// search or auto-refresh in a Read-Only window never cancels an in-flight
+    /// search in the main window (or vice versa).
+    pub browse_search_generations: std::sync::Mutex<
+        std::collections::HashMap<String, std::sync::Arc<std::sync::atomic::AtomicU64>>,
+    >,
+}
+
+impl TaskCoordinator {
+    /// Return (or create) the browse-search cancellation counter for `window_label`.
+    pub fn browse_search_generation_for(
+        &self,
+        window_label: &str,
+    ) -> std::sync::Arc<std::sync::atomic::AtomicU64> {
+        let mut map = self
+            .browse_search_generations
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        map.entry(window_label.to_string())
+            .or_insert_with(|| std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)))
+            .clone()
+    }
 }
 
 /// Shared application state managed by Tauri.
@@ -310,5 +328,33 @@ pub fn app_status_from_paths(paths: &paths::AppPaths) -> AppStatus {
         database_path: paths.database_path.to_string_lossy().to_string(),
         data_root_missing,
         database_missing,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::Ordering;
+
+    #[test]
+    fn browse_search_generations_are_isolated_per_window() {
+        let coordinator = TaskCoordinator::default();
+        let main_gen = coordinator.browse_search_generation_for("main");
+        let readonly_gen = coordinator.browse_search_generation_for("readonly-1");
+
+        main_gen.fetch_add(1, Ordering::SeqCst);
+        readonly_gen.fetch_add(1, Ordering::SeqCst);
+        readonly_gen.fetch_add(1, Ordering::SeqCst);
+
+        // Advancing readonly-1 must never mutate main's generation counter.
+        assert_eq!(main_gen.load(Ordering::SeqCst), 1);
+        assert_eq!(readonly_gen.load(Ordering::SeqCst), 2);
+        // Repeated lookups for the same window return the same counter.
+        assert_eq!(
+            coordinator
+                .browse_search_generation_for("main")
+                .load(Ordering::SeqCst),
+            1
+        );
     }
 }

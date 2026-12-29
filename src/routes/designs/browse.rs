@@ -78,21 +78,25 @@ pub struct DesignIdsResult {
 
 #[tauri::command]
 pub async fn get_designs(
+    window: tauri::Window,
     state: State<'_, AppState>,
     payload: Option<GetDesignsPayload>,
 ) -> Result<BrowseDesignsPageResult, String> {
-    let generation = Arc::clone(&state.tasks.browse_search_generation);
+    let generation = state.tasks.browse_search_generation_for(window.label());
     let my_gen = generation.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
     get_designs_page_with_cancellation(&state.db_pool()?, payload, Some((generation, my_gen))).await
 }
 
-/// Immediately interrupt any in-flight `get_designs` query by advancing the
-/// browse-search generation counter.
+/// Immediately interrupt any in-flight `get_designs` query for the calling window
+/// by advancing that window's browse-search generation counter.
 #[tauri::command]
-pub async fn cancel_browse_search(state: State<'_, AppState>) -> Result<(), String> {
+pub async fn cancel_browse_search(
+    window: tauri::Window,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
     state
         .tasks
-        .browse_search_generation
+        .browse_search_generation_for(window.label())
         .fetch_add(1, Ordering::SeqCst);
     Ok(())
 }

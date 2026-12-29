@@ -13,6 +13,7 @@
     pageSize?: number;
     pageSizeOptions?: readonly number[];
     onPageSizeChange?: (pageSize: number) => void;
+    readOnly?: boolean;
   }
 
   let {
@@ -26,6 +27,7 @@
     pageSize = 50,
     pageSizeOptions = [50, 100, 150, 200],
     onPageSizeChange,
+    readOnly = false,
   }: Props = $props();
 </script>
 
@@ -57,23 +59,25 @@
         {totalFilteredCount === 1 ? "1 design found" : `${totalFilteredCount} designs found`}
       </span>
     {/if}
-    <span class="text-[var(--border-strong)] select-none" aria-hidden="true">•</span>
-    <span class="text-sm font-medium text-[var(--text-secondary)]">
-      {selectedCountOnPage} of {totalCountOnPage} selected
-    </span>
-    <label
-      class="flex items-center gap-2 cursor-pointer select-none text-sm font-medium text-[var(--text-primary)]"
-    >
-      <input
-        type="checkbox"
-        class="ui-checkbox rounded cursor-pointer"
-        checked={isAllSelectedOnPage}
-        onchange={(e: Event) =>
-          onToggleSelectAllPage((e.currentTarget as HTMLInputElement).checked)}
-        disabled={totalCountOnPage === 0 || busyActive || isSearching}
-      />
-      Select all on page
-    </label>
+    {#if !readOnly}
+      <span class="text-[var(--border-strong)] select-none" aria-hidden="true">•</span>
+      <span class="text-sm font-medium text-[var(--text-secondary)]">
+        {selectedCountOnPage} of {totalCountOnPage} selected
+      </span>
+      <label
+        class="flex items-center gap-2 cursor-pointer select-none text-sm font-medium text-[var(--text-primary)]"
+      >
+        <input
+          type="checkbox"
+          class="ui-checkbox rounded cursor-pointer"
+          checked={isAllSelectedOnPage}
+          onchange={(e: Event) =>
+            onToggleSelectAllPage((e.currentTarget as HTMLInputElement).checked)}
+          disabled={totalCountOnPage === 0 || busyActive || isSearching}
+        />
+        Select all on page
+      </label>
+    {/if}
   </div>
 
   {#if onPageSizeChange}

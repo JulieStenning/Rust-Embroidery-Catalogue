@@ -35,6 +35,7 @@ pub mod models;
 pub mod paths;
 pub mod png_writer;
 pub mod readers;
+pub mod readonly_window;
 pub mod routes;
 pub mod services;
 pub mod settings;
@@ -390,7 +391,8 @@ fn main() {
 
     let mut builder = tauri::Builder::default()
         .manage(app_state)
-        .manage(window_state::WindowStateTracker::default());
+        .manage(window_state::WindowStateTracker::default())
+        .manage(readonly_window::ReadOnlyWindowManager::default());
     if let Some(guard) = single_instance_guard {
         builder = builder.manage(guard);
     }
@@ -607,6 +609,10 @@ fn main() {
             configure_fresh_data_root,
             browse_data_root_folder,
             restart_application,
+            readonly_window::open_readonly_window,
+            readonly_window::get_readonly_window_count,
+            readonly_window::focus_main_window,
+            readonly_window::notify_catalogue_mutated,
             config::debug_bootstrap_config,
             check_initial_setup,
             complete_initial_setup,
@@ -740,14 +746,19 @@ fn main() {
         ])
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
-                if let (Some(webview), Some(tracker)) = (
-                    window.app_handle().get_webview_window(window.label()),
-                    window.try_state::<window_state::WindowStateTracker>(),
-                ) {
-                    tracker.record_from_window(&webview);
+                if window.label() == "main" {
+                    if let (Some(webview), Some(tracker)) = (
+                        window.app_handle().get_webview_window("main"),
+                        window.try_state::<window_state::WindowStateTracker>(),
+                    ) {
+                        tracker.record_from_window(&webview);
+                    }
                 }
             }
             tauri::WindowEvent::CloseRequested { api, .. } => {
+                if window.label() != "main" {
+                    return;
+                }
                 if let Some(state) = window.try_state::<AppState>() {
                     if state.is_critical_operation_active() {
                         api.prevent_close();
@@ -761,11 +772,17 @@ fn main() {
                         return;
                     }
                     if let (Some(webview), Some(tracker)) = (
-                        window.app_handle().get_webview_window(window.label()),
+                        window.app_handle().get_webview_window("main"),
                         window.try_state::<window_state::WindowStateTracker>(),
                     ) {
                         window_state::persist_window_state(&webview, &state.paths, &tracker);
                     }
+                    readonly_window::close_all_readonly_windows(window.app_handle());
+                }
+            }
+            tauri::WindowEvent::Destroyed => {
+                if readonly_window::is_readonly_label(window.label()) {
+                    readonly_window::emit_readonly_window_count(window.app_handle());
                 }
             }
             _ => {}

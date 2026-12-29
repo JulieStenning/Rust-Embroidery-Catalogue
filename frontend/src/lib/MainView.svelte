@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
 <script>
-  import { tick } from "svelte";
+  import { onMount, onDestroy, tick } from "svelte";
   import HelpView from "./views/HelpView.svelte";
   import AboutView from "./views/AboutView.svelte";
   import AboutDocumentView from "./views/AboutDocumentView.svelte";
@@ -16,6 +16,13 @@
   import BrowseView from "./views/BrowseView.svelte";
   import { busyState } from "./stores/busyStore.js";
   import { browseSessionStore } from "./stores/browseSessionStore.js";
+  import { addToast } from "./stores/toastStore.js";
+  import {
+    openReadOnlyWindow,
+    getReadOnlyWindowCount,
+    focusMainWindow,
+  } from "./api/windowAdapter";
+  import { isReadOnlyWindow, isRouteAllowedInReadOnly } from "./utils/windowMode";
   import {
     normalizeHash,
     parseDesignDetailId,
@@ -28,6 +35,11 @@
     ORDERED_ROUTE_HINTS,
     HELP_SECTION_IDS,
   } from "./utils/routing.js";
+
+  const readOnlyWindow = isReadOnlyWindow();
+  let readonlyWindowCount = $state(0);
+  let openingReadOnlyWindow = $state(false);
+  let stopReadOnlyCountEvents = () => {};
 
   let currentRoute = $state("");
   let previousRoute = $state("");
@@ -101,6 +113,11 @@
   function syncRouteFromHash() {
     const newHash = window.location.hash || "#/designs";
     const nextRoute = normalizeHash(newHash);
+    if (readOnlyWindow && !isRouteAllowedInReadOnly(resolveCurrentUiKind(nextRoute))) {
+      window.location.hash = "#/designs";
+      currentRoute = "#/designs";
+      return;
+    }
     if (nextRoute !== currentRoute) {
       // Navigation is allowed to proceed even while a long-running task is
       // active — this includes the active view's own step-advance / completion
@@ -167,11 +184,104 @@
     return `text-[var(--text-brand)] font-medium${disabled}`;
   }
 
+  async function handleOpenReadOnlyWindow() {
+    if (busyActive || openingReadOnlyWindow) return;
+    openingReadOnlyWindow = true;
+    try {
+      const result = await openReadOnlyWindow();
+      if (result?.atLimit) {
+        addToast("Maximum of 4 Read-Only windows are already open.", "info", false, 3500);
+      }
+      if (typeof result?.count === "number") {
+        readonlyWindowCount = result.count;
+      }
+    } catch (err) {
+      addToast(`Could not open Read-Only window: ${err}`, "error");
+    } finally {
+      openingReadOnlyWindow = false;
+    }
+  }
+
+  async function handleFocusMainWindow() {
+    try {
+      await focusMainWindow();
+    } catch {
+      // Ignore in browser-only test contexts
+    }
+  }
+
+  onMount(() => {
+    if (readOnlyWindow) return;
+    const hasTauri =
+      typeof window !== "undefined" &&
+      Boolean(/** @type {any} */ (window).__TAURI_INTERNALS__?.invoke);
+    if (!hasTauri) return;
+
+    getReadOnlyWindowCount()
+      .then((count) => {
+        if (typeof count === "number") {
+          readonlyWindowCount = count;
+        }
+      })
+      .catch(() => {});
+
+    import("@tauri-apps/api/event").then(({ listen }) => {
+      listen("app:readonly-window-count", (event) => {
+        if (typeof event.payload === "number") {
+          readonlyWindowCount = event.payload;
+        }
+      }).then((unlisten) => {
+        stopReadOnlyCountEvents = unlisten;
+      });
+    });
+  });
+
+  onDestroy(() => {
+    stopReadOnlyCountEvents();
+  });
+
   syncRouteFromHash();
 </script>
 
 <!-- Window event — fires on every hash change and drives route state. -->
 <svelte:window onhashchange={syncRouteFromHash} />
+
+{#if readOnlyWindow}
+  <div
+    class="window-mode-banner window-mode-banner-readonly no-print"
+    role="status"
+    data-testid="readonly-window-banner"
+  >
+    <div class={`window-mode-banner-inner ${shellWidthClass} mx-auto px-4 py-1.5`}>
+      <span class="window-mode-banner-text">
+        <strong class="font-semibold">Read-Only Window</strong> — Browse and inspect designs here. Make
+        edits in the main Embroidery Catalogue window.
+      </span>
+      <button
+        type="button"
+        class="window-mode-banner-btn"
+        data-testid="switch-to-main-window-btn"
+        onclick={handleFocusMainWindow}
+      >
+        Switch to Main Window
+      </button>
+    </div>
+  </div>
+{:else if readonlyWindowCount > 0}
+  <div
+    class="window-mode-banner window-mode-banner-editing no-print"
+    role="status"
+    data-testid="main-editing-window-banner"
+  >
+    <div class={`window-mode-banner-inner ${shellWidthClass} mx-auto px-4 py-1`}>
+      <span class="window-mode-banner-text">
+        <strong class="font-semibold">Main Window (Editing)</strong> — {readonlyWindowCount}
+        Read-Only window{readonlyWindowCount === 1 ? "" : "s"} open. Edits here refresh Read-Only windows
+        automatically.
+      </span>
+    </div>
+  </div>
+{/if}
 
 <nav class="menu-shell text-white shadow font-sans">
   <div
@@ -193,18 +303,20 @@
         aria-disabled={busyActive}
         onclick={guardNavClick}>Browse</a
       >
-      <a
-        href="#/import"
-        class={linkClass("#/import")}
-        aria-disabled={busyActive}
-        onclick={guardNavClick}>Import</a
-      >
-      <a
-        href="#/projects"
-        class={linkClass("#/projects")}
-        aria-disabled={busyActive}
-        onclick={guardNavClick}>Projects</a
-      >
+      {#if !readOnlyWindow}
+        <a
+          href="#/import"
+          class={linkClass("#/import")}
+          aria-disabled={busyActive}
+          onclick={guardNavClick}>Import</a
+        >
+        <a
+          href="#/projects"
+          class={linkClass("#/projects")}
+          aria-disabled={busyActive}
+          onclick={guardNavClick}>Projects</a
+        >
+      {/if}
       <a
         href="#/help"
         class={linkClass("#/help")}
@@ -213,26 +325,40 @@
       >
     </div>
 
-    <div class="menu-admin-group flex items-center gap-3 text-xs opacity-80">
-      <span class="menu-admin-label opacity-70" aria-hidden="true">Admin:</span>
-      <a
-        href="#/admin/data/designers"
-        class={hubLinkClass(["#/admin/data"])}
-        aria-disabled={busyActive}
-        onclick={guardNavClick}>Manage Data</a
-      >
-      <a
-        href="#/admin/batch-operations"
-        class={hubLinkClass(["#/admin/batch-operations"])}
-        aria-disabled={busyActive}
-        onclick={guardNavClick}>Batch Operations</a
-      >
-      <a
-        href="#/admin/system/settings"
-        class={hubLinkClass(["#/admin/system"])}
-        aria-disabled={busyActive}
-        onclick={guardNavClick}>System</a
-      >
+    <div class="menu-admin-group flex items-center gap-3 text-xs opacity-90">
+      {#if !readOnlyWindow}
+        <button
+          type="button"
+          class="menu-readonly-btn"
+          data-testid="open-readonly-window-btn"
+          disabled={busyActive || openingReadOnlyWindow}
+          title="Open a second Read-Only window for comparing searches side by side"
+          onclick={handleOpenReadOnlyWindow}
+        >
+          ⧉ Read-Only Window
+        </button>
+        <span class="menu-admin-label opacity-70" aria-hidden="true">Admin:</span>
+        <a
+          href="#/admin/data/designers"
+          class={hubLinkClass(["#/admin/data"])}
+          aria-disabled={busyActive}
+          onclick={guardNavClick}>Manage Data</a
+        >
+        <a
+          href="#/admin/batch-operations"
+          class={hubLinkClass(["#/admin/batch-operations"])}
+          aria-disabled={busyActive}
+          onclick={guardNavClick}>Batch Operations</a
+        >
+        <a
+          href="#/admin/system/settings"
+          class={hubLinkClass(["#/admin/system"])}
+          aria-disabled={busyActive}
+          onclick={guardNavClick}>System</a
+        >
+      {:else}
+        <span class="menu-readonly-pill" data-testid="readonly-nav-badge">Read-Only</span>
+      {/if}
     </div>
   </div>
 </nav>
@@ -249,7 +375,7 @@
     </div>
   {/if}
   {#if currentUiKind === "browse"}
-    <BrowseView {navigateTo} bind:browseNeedsRefresh />
+    <BrowseView {navigateTo} bind:browseNeedsRefresh readOnly={readOnlyWindow} />
   {:else if currentUiKind === "reference-data"}
     <ReferenceDataView />
   {:else if currentUiKind === "batch-operations"}
@@ -265,6 +391,7 @@
       {detailBrowseIds}
       {detailBrowseIndex}
       {navigateTo}
+      readOnly={readOnlyWindow}
       onDesignDeleted={() => {
         browseNeedsRefresh = true;
       }}

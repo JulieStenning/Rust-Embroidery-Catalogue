@@ -49,6 +49,17 @@ You can keep up to 8 independent searches open at once in [Browse](#/browse):
 
 ---
 
+## Compare searches side by side in a Read-Only window
+
+If you use two monitors or prefer switching between searches with **Alt+Tab**:
+
+1. Click **Read-Only Window** in the top navigation bar (or launch the Embroidery Catalogue app a second time while it is already open).
+2. A second window opens labelled **Read-Only Window** at the top, while your original window shows **Main Window (Editing)**.
+3. Browse and inspect designs freely in the Read-Only window and make your tag, rating, or project edits in the main window — changes refresh automatically in the Read-Only window.
+4. Click **Switch to Main Window** in the Read-Only banner at any time to jump back to your editing window.
+
+---
+
 ## Sort your results
 
 Use the **Sort by** and **Direction** dropdowns in the top-right:

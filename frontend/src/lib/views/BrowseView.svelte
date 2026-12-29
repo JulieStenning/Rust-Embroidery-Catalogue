@@ -20,6 +20,7 @@
     bulkAddDesignsToProject,
     bulkSetTagsForDesigns,
   } from "../api/commandAdapter";
+  import { notifyCatalogueMutated } from "../api/windowAdapter";
   import DeleteDesignsModal from "../components/DeleteDesignsModal.svelte";
   import FirstImportSuccessBanner from "../components/FirstImportSuccessBanner.svelte";
   import Pagination from "../components/Pagination.svelte";
@@ -51,7 +52,7 @@
   /** @typedef {{ persisted: boolean, verified_count?: number, updated?: number, error?: string }} BulkVerifyResult */
   /** @typedef {{ image: Array<BrowseTagOption>, stitching: Array<BrowseTagOption>, unclassified: Array<BrowseTagOption> }} TagOptionBuckets */
 
-  let { navigateTo, browseNeedsRefresh = $bindable(false) } = $props();
+  let { navigateTo, browseNeedsRefresh = $bindable(false), readOnly = false } = $props();
 
   // Browse state
   /** @type {BrowseDesignCard[]} */
@@ -1283,6 +1284,7 @@
         browseSessionStore.markOtherTabsDirty();
         closeBulkTagModal(true);
         await loadBrowseItems(true, true);
+        notifyCatalogueMutated().catch(() => {});
       } else {
         addToast(result?.error || "Could not bulk update tags.", "error");
         closeBulkTagModal(true);
@@ -1350,11 +1352,12 @@
           : `${totalAdded} design(s) added to project(s).`,
         anyFailed ? "warning" : "success"
       );
-      if (totalAdded > 0) {
-        browseSessionStore.markOtherTabsDirty();
-      }
       closeBulkProjectModal();
       await loadBrowseItems(true, true);
+      if (totalAdded > 0) {
+        browseSessionStore.markOtherTabsDirty();
+        notifyCatalogueMutated().catch(() => {});
+      }
     } catch (e) {
       addToast(`Bulk project add failed: ${e}`, "error");
     } finally {
@@ -1379,6 +1382,7 @@
         );
         browseSessionStore.markOtherTabsDirty();
         await loadBrowseItems(true, true);
+        notifyCatalogueMutated().catch(() => {});
       } else {
         addToast(result?.error || "Could not verify designs.", "error");
       }
@@ -1403,6 +1407,7 @@
   function handleBulkDeleteResult(result) {
     if (result.persisted) {
       browseSessionStore.markOtherTabsDirty();
+      notifyCatalogueMutated().catch(() => {});
       let notice = `${result.deleted_count} design(s) deleted from catalogue.`;
       if (result.files_trashed > 0) {
         notice += ` ${result.files_trashed} source file(s) moved to recycle bin.`;
@@ -1497,6 +1502,7 @@
     };
     browseSessionStore.markOtherTabsDirty();
     await loadBrowseItems(true, true);
+    notifyCatalogueMutated().catch(() => {});
   }
 
   function getBrowseCardProjectDropdowns() {
@@ -1707,13 +1713,31 @@
   // (called from loadBrowseItems after the cards render) reads it back on
   // return. captureBrowseScroll() in openDesignDetail also captures the exact
   // position at click time as a final safety net.
+  let stopCatalogueMutatedEvents = () => {};
+
   onMount(() => {
     if (typeof window !== "undefined") {
       window.addEventListener("scroll", captureBrowseScroll, { passive: true });
     }
+    if (readOnly) {
+      const hasTauri =
+        typeof window !== "undefined" &&
+        Boolean(/** @type {any} */ (window).__TAURI_INTERNALS__?.invoke);
+      if (hasTauri) {
+        import("@tauri-apps/api/event").then(({ listen }) => {
+          listen("app:catalogue-mutated", () => {
+            browseSessionStore.invalidateCache();
+            loadBrowseItems(true, true);
+          }).then((unlisten) => {
+            stopCatalogueMutatedEvents = unlisten;
+          });
+        });
+      }
+    }
   });
 
   onDestroy(() => {
+    stopCatalogueMutatedEvents();
     if (typeof window !== "undefined") {
       window.removeEventListener("scroll", captureBrowseScroll);
     }
@@ -1773,6 +1797,7 @@
     pageSize={browsePageSize}
     pageSizeOptions={BROWSE_PAGE_SIZE_OPTIONS}
     onPageSizeChange={handleBrowsePageSizeChange}
+    {readOnly}
   />
 
   {#if browseError}
@@ -1817,6 +1842,7 @@
     onHandleBrowseCardProjectDetailsToggle={handleBrowseCardProjectDetailsToggle}
     {isBrowseCardProjectChecked}
     onUpdateBrowseCardProjectPending={updateBrowseCardProjectPending}
+    {readOnly}
   />
 
   <!-- Pagination & Bottom Select All -->
@@ -1838,7 +1864,7 @@
         windowSize={2}
         ariaLabel="Browse pagination"
       />
-      {#if totalCountOnPage > 0}
+      {#if !readOnly && totalCountOnPage > 0}
         <label
           class="flex items-center gap-2 mt-2 min-h-[2rem] cursor-pointer select-none text-sm font-medium text-[var(--text-primary)]"
           data-testid="browse-bottom-select-all"
@@ -1858,68 +1884,70 @@
   {/if}
 </section>
 
-<!-- Bulk Actions Bar (Sticky Bottom) -->
-<BrowseSelectionBar
-  {showBrowseBulkBar}
-  {browseSelectedCount}
-  {browseBulkProjectDropdownOpen}
-  {browseProjects}
-  {browseBulkProjectSelection}
-  bind:browseBulkBarNode
-  onOpenBulkTagModal={openBulkTagModal}
-  onRunBulkVerify={runBulkVerify}
-  onOpenBulkProjectModal={openBulkProjectModal}
-  onCloseBulkProjectModal={closeBulkProjectModal}
-  onToggleBulkProjectSelection={toggleBrowseBulkProjectSelection}
-  onAddSelectedToProject={addSelectedToProject}
-  onOpenBrowseDeleteConfirm={openBrowseDeleteConfirm}
-  onClearBrowseSelection={clearBrowseSelection}
-/>
+{#if !readOnly}
+  <!-- Bulk Actions Bar (Sticky Bottom) -->
+  <BrowseSelectionBar
+    {showBrowseBulkBar}
+    {browseSelectedCount}
+    {browseBulkProjectDropdownOpen}
+    {browseProjects}
+    {browseBulkProjectSelection}
+    bind:browseBulkBarNode
+    onOpenBulkTagModal={openBulkTagModal}
+    onRunBulkVerify={runBulkVerify}
+    onOpenBulkProjectModal={openBulkProjectModal}
+    onCloseBulkProjectModal={closeBulkProjectModal}
+    onToggleBulkProjectSelection={toggleBrowseBulkProjectSelection}
+    onAddSelectedToProject={addSelectedToProject}
+    onOpenBrowseDeleteConfirm={openBrowseDeleteConfirm}
+    onClearBrowseSelection={clearBrowseSelection}
+  />
 
-<!-- Browse Bulk Tag Modal -->
-<BrowseBulkTagModal
-  open={browseBulkModalOpen}
-  applying={browseApplyingTags}
-  selectedCount={browseSelectedCount}
-  groupedTagOptions={browseGroupedTagOptions}
-  clearAll={browseBulkClearAll}
-  verifyImage={browseBulkVerifyImage}
-  verifyStitching={browseBulkVerifyStitching}
-  {tagChooserAria}
-  {tagChooserGlyph}
-  onClearAllChange={(checked) => {
-    browseBulkClearAll = checked;
-    // Untagged = replace mode: wipe every on-screen tag selection so
-    // the design will end up empty. Any tag ticked afterwards becomes
-    // the new (replacement) tag set, applied only when 'Apply tags'
-    // is pressed. Cancel never touches the database.
-    browseBulkTagAddIds = [];
-    browseBulkTagRemoveIds = [];
-    browseBulkTagIndeterminateIds = [];
-  }}
-  onVerifyImageChange={(checked) => {
-    browseBulkVerifyImage = checked;
-  }}
-  onVerifyStitchingChange={(checked) => {
-    browseBulkVerifyStitching = checked;
-  }}
-  onToggleTag={toggleTagChooserSelection}
-  onClose={() => closeBulkTagModal()}
-  onApply={applySharedTagChooser}
-/>
+  <!-- Browse Bulk Tag Modal -->
+  <BrowseBulkTagModal
+    open={browseBulkModalOpen}
+    applying={browseApplyingTags}
+    selectedCount={browseSelectedCount}
+    groupedTagOptions={browseGroupedTagOptions}
+    clearAll={browseBulkClearAll}
+    verifyImage={browseBulkVerifyImage}
+    verifyStitching={browseBulkVerifyStitching}
+    {tagChooserAria}
+    {tagChooserGlyph}
+    onClearAllChange={(checked) => {
+      browseBulkClearAll = checked;
+      // Untagged = replace mode: wipe every on-screen tag selection so
+      // the design will end up empty. Any tag ticked afterwards becomes
+      // the new (replacement) tag set, applied only when 'Apply tags'
+      // is pressed. Cancel never touches the database.
+      browseBulkTagAddIds = [];
+      browseBulkTagRemoveIds = [];
+      browseBulkTagIndeterminateIds = [];
+    }}
+    onVerifyImageChange={(checked) => {
+      browseBulkVerifyImage = checked;
+    }}
+    onVerifyStitchingChange={(checked) => {
+      browseBulkVerifyStitching = checked;
+    }}
+    onToggleTag={toggleTagChooserSelection}
+    onClose={() => closeBulkTagModal()}
+    onApply={applySharedTagChooser}
+  />
 
-<!-- Shared Delete Modal -->
-<DeleteDesignsModal
-  designIds={Array.from(browseSelectedIds)}
-  previewItems={browseItems
-    .filter((item) => browseSelectedIds.has(item.id))
-    .map((item) => ({
-      id: item.id,
-      filename: item.filename,
-      filepath: item.filepath,
-      dataUrl: browsePreviewById[item.id] ?? null,
-    }))}
-  open={browseDeleteConfirmOpen}
-  onClose={closeBrowseDeleteConfirm}
-  onDeleted={handleBulkDeleteResult}
-/>
+  <!-- Shared Delete Modal -->
+  <DeleteDesignsModal
+    designIds={Array.from(browseSelectedIds)}
+    previewItems={browseItems
+      .filter((item) => browseSelectedIds.has(item.id))
+      .map((item) => ({
+        id: item.id,
+        filename: item.filename,
+        filepath: item.filepath,
+        dataUrl: browsePreviewById[item.id] ?? null,
+      }))}
+    open={browseDeleteConfirmOpen}
+    onClose={closeBrowseDeleteConfirm}
+    onDeleted={handleBulkDeleteResult}
+  />
+{/if}

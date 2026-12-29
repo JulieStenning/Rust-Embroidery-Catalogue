@@ -91,21 +91,24 @@ impl Drop for SingleInstanceGuard {
 /// Event name emitted to the frontend when a second launch focuses the running window.
 pub const SECOND_INSTANCE_FOCUSED_EVENT: &str = "app:second-instance-focused";
 
-/// User-facing message emitted when a duplicate launch is redirected to this window.
-pub const SECOND_INSTANCE_MESSAGE: &str =
-    "Embroidery Catalogue is already open. Only one instance can run at a time.";
+/// User-facing message emitted when the read-only window limit is already reached.
+pub const SECOND_INSTANCE_LIMIT_MESSAGE: &str = "Maximum of 4 Read-Only windows are already open.";
 
-/// Bring the running main application window to the foreground and notify the UI.
+/// Handle a duplicate launch by opening a new in-process Read-Only window
+/// (or focusing an existing one if the cap has been reached).
 fn focus_main_window(app_handle: &AppHandle) {
-    if let Some(window) = app_handle
-        .get_webview_window("main")
-        .or_else(|| app_handle.webview_windows().into_values().next())
-    {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
+    match crate::readonly_window::open_readonly_window_for_app(app_handle) {
+        Ok(res) if res.at_limit => {
+            if let Some(main_win) = app_handle.get_webview_window("main") {
+                let _ = main_win.emit(SECOND_INSTANCE_FOCUSED_EVENT, SECOND_INSTANCE_LIMIT_MESSAGE);
+            }
+        }
+        Ok(_) => {}
+        Err(err) => {
+            tracing::warn!("Could not open Read-Only window on second launch: {err}");
+            crate::readonly_window::focus_main_window_for_app(app_handle);
+        }
     }
-    let _ = app_handle.emit(SECOND_INSTANCE_FOCUSED_EVENT, SECOND_INSTANCE_MESSAGE);
 }
 
 /// Spawn a lightweight background thread accepting loopback focus signals.

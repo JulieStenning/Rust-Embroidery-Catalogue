@@ -21,6 +21,7 @@
     reparseDesignFile,
     scanFolderForStitchFiles,
   } from "../api/commandAdapter";
+  import { notifyCatalogueMutated } from "../api/windowAdapter";
   import DeleteDesignsModal from "../components/DeleteDesignsModal.svelte";
   import TagSelectionModal from "../components/TagSelectionModal.svelte";
   import TechnicalDataGrid from "../components/TechnicalDataGrid.svelte";
@@ -36,6 +37,7 @@
     detailBrowseIds = [],
     detailBrowseIndex = -1,
     navigateTo,
+    readOnly = false,
     onDesignDeleted = () => {},
   } = $props();
 
@@ -538,6 +540,7 @@
       if (deletedId != null && Number.isFinite(Number(deletedId))) {
         browseSessionStore.removeDesignId(Number(deletedId));
       }
+      notifyCatalogueMutated().catch(() => {});
       navigateTo(target);
     } else {
       addToast(result.errors?.[0] || "Could not delete design.", "error");
@@ -551,6 +554,7 @@
 
   async function closeDetailTagModal() {
     browseBulkModalOpen = false;
+    notifyCatalogueMutated().catch(() => {});
     await refreshDetailAfterAction();
   }
 
@@ -594,6 +598,7 @@
         imageTagsVerified: true,
         stitchingTagsVerified: true,
       });
+      notifyCatalogueMutated().catch(() => {});
     } else {
       addToast(result.message, "error");
       // Rollback optimistic update by re-fetching from backend
@@ -854,23 +859,25 @@
             data-testid="show-in-explorer-btn"
             ><span aria-hidden="true" class="text-[10px]">&#128193;</span> Show in Explorer</button
           >
-          <button
-            class="menu-button-primary text-xs px-2.5 py-1.5"
-            data-testid="check-folder-stitch-files-action-btn"
-            onclick={checkFolderForStitchFiles}
-            disabled={detailSaving || detailScanningFolder}
-          >
-            <span aria-hidden="true" class="text-[10px]">🧵</span>
-            {detailScanningFolder ? "Scanning folder…" : "Check Folder for Stitch Files"}
-          </button>
-          {#if !detailItem.isMasterOnly}
+          {#if !readOnly}
             <button
               class="menu-button-primary text-xs px-2.5 py-1.5"
-              onclick={renderDetailPreview}
-              disabled={detailSaving}
+              data-testid="check-folder-stitch-files-action-btn"
+              onclick={checkFolderForStitchFiles}
+              disabled={detailSaving || detailScanningFolder}
             >
-              {detailItem.imageType === "3d" ? "Generate 2D Preview" : "Generate 3D Preview"}
+              <span aria-hidden="true" class="text-[10px]">🧵</span>
+              {detailScanningFolder ? "Scanning folder…" : "Check Folder for Stitch Files"}
             </button>
+            {#if !detailItem.isMasterOnly}
+              <button
+                class="menu-button-primary text-xs px-2.5 py-1.5"
+                onclick={renderDetailPreview}
+                disabled={detailSaving}
+              >
+                {detailItem.imageType === "3d" ? "Generate 2D Preview" : "Generate 3D Preview"}
+              </button>
+            {/if}
           {/if}
         </div>
       </div>
@@ -893,6 +900,7 @@
                 class="ui-select-input w-full px-2 py-1.5 text-sm"
                 bind:value={detailDesignerId}
                 onchange={handleDesignerChange}
+                disabled={readOnly || detailSaving}
               >
                 <option value="">None</option>
                 {#each detailItem.designers || [] as designer}
@@ -908,6 +916,7 @@
                 class="ui-select-input w-full px-2 py-1.5 text-sm"
                 bind:value={detailSourceId}
                 onchange={handleSourceChange}
+                disabled={readOnly || detailSaving}
               >
                 <option value="">None</option>
                 {#each detailItem.sources || [] as source}
@@ -926,21 +935,23 @@
             <h3 class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide">
               Technical Data
             </h3>
-            <button
-              class="menu-button-primary text-xs px-2.5 py-1"
-              onclick={recalculateFromFile}
-              disabled={detailSaving || detailReparsing || detailItem.isMasterOnly}
-              title={detailItem.isMasterOnly
-                ? "Recalculation requires an exported machine stitch file"
-                : "Re-read the file on disk and recalculate technical metadata"}
-            >
-              {#if detailReparsing}
-                <span class="inline-block animate-spin mr-1" aria-hidden="true">&#9696;</span>
-                Recalculating…
-              {:else}
-                <span aria-hidden="true" class="mr-1">&#10227;</span> Recalculate From File
-              {/if}
-            </button>
+            {#if !readOnly}
+              <button
+                class="menu-button-primary text-xs px-2.5 py-1"
+                onclick={recalculateFromFile}
+                disabled={detailSaving || detailReparsing || detailItem.isMasterOnly}
+                title={detailItem.isMasterOnly
+                  ? "Recalculation requires an exported machine stitch file"
+                  : "Re-read the file on disk and recalculate technical metadata"}
+              >
+                {#if detailReparsing}
+                  <span class="inline-block animate-spin mr-1" aria-hidden="true">&#9696;</span>
+                  Recalculating…
+                {:else}
+                  <span aria-hidden="true" class="mr-1">&#10227;</span> Recalculate From File
+                {/if}
+              </button>
+            {/if}
           </div>
           <TechnicalDataGrid items={technicalItems} />
         </div>
@@ -967,7 +978,7 @@
                 onmouseleave={onStarMouseLeave}
                 onfocus={() => onStarFocus(score)}
                 onblur={onStarBlur}
-                disabled={detailSaving}
+                disabled={readOnly || detailSaving}
                 aria-label="{score} star{score !== 1 ? 's' : ''}"
                 title="{score} star{score !== 1 ? 's' : ''}">★</button
               >
@@ -988,7 +999,7 @@
           </span>
 
           <!-- Clear rating (only shown when rated) -->
-          {#if detailItem.rating}
+          {#if !readOnly && detailItem.rating}
             <button
               class="text-xs text-[var(--notice-error-text)] hover:underline font-medium"
               onclick={() => submitDetailRating(null)}
@@ -1005,7 +1016,7 @@
               ? 'bg-[var(--notice-success-bg)] border-[var(--notice-success-border)] text-[var(--notice-success-text)] hover:opacity-90'
               : 'bg-[var(--surface-input)] border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'}"
             onclick={toggleDetailStitched}
-            disabled={detailSaving}
+            disabled={readOnly || detailSaving}
             title={detailItem.isStitched ? "Mark as not stitched" : "Mark as stitched"}
           >
             {#if detailItem.isStitched}
@@ -1021,7 +1032,7 @@
               ? 'bg-[var(--notice-success-bg)] border-[var(--notice-success-border)] text-[var(--notice-success-text)] hover:opacity-90'
               : 'bg-[var(--notice-warn-bg)] border-[var(--notice-warn-border)] text-[var(--notice-warn-text)] hover:opacity-90'}"
             onclick={toggleImageTagsVerified}
-            disabled={detailSaving}
+            disabled={readOnly || detailSaving}
             title={detailItem.imageTagsVerified
               ? "Mark image tags as unverified"
               : "Mark image tags as verified"}
@@ -1039,7 +1050,7 @@
               ? 'bg-[var(--notice-success-bg)] border-[var(--notice-success-border)] text-[var(--notice-success-text)] hover:opacity-90'
               : 'bg-[var(--notice-warn-bg)] border-[var(--notice-warn-border)] text-[var(--notice-warn-text)] hover:opacity-90'}"
             onclick={toggleStitchingTagsVerified}
-            disabled={detailSaving}
+            disabled={readOnly || detailSaving}
             title={detailItem.stitchingTagsVerified
               ? "Mark stitching tags as unverified"
               : "Mark stitching tags as verified"}
@@ -1069,23 +1080,27 @@
                       : 'bg-[var(--surface-card-subtle)] text-[var(--text-secondary)] border border-[var(--border-default)]'}"
                 >
                   {tag.description}
-                  <button
-                    class="opacity-0 group-hover:opacity-100 transition-opacity ml-0.5 text-xs font-bold hover:text-[var(--notice-error-text)] rounded-full hover:bg-black/10 w-4 h-4 inline-flex items-center justify-center leading-none shrink-0"
-                    onclick={(e) => handleRemoveTag(tag.id, e)}
-                    disabled={detailSaving}
-                    title="Remove tag">&times;</button
-                  >
+                  {#if !readOnly}
+                    <button
+                      class="opacity-0 group-hover:opacity-100 transition-opacity ml-0.5 text-xs font-bold hover:text-[var(--notice-error-text)] rounded-full hover:bg-black/10 w-4 h-4 inline-flex items-center justify-center leading-none shrink-0"
+                      onclick={(e) => handleRemoveTag(tag.id, e)}
+                      disabled={detailSaving}
+                      title="Remove tag">&times;</button
+                    >
+                  {/if}
                 </span>
               {/each}
             </div>
           {:else}
             <p class="text-xs text-[var(--text-muted)] italic">No tags assigned.</p>
           {/if}
-          <button
-            class="menu-button-primary text-xs px-2.5 py-1"
-            onclick={openDetailTagModal}
-            disabled={detailSaving}>Choose tags...</button
-          >
+          {#if !readOnly}
+            <button
+              class="menu-button-primary text-xs px-2.5 py-1"
+              onclick={openDetailTagModal}
+              disabled={detailSaving}>Choose tags...</button
+            >
+          {/if}
         </div>
 
         <!-- Notes -->
@@ -1097,16 +1112,19 @@
             class="ui-text-input w-full px-2.5 py-1.5 text-sm"
             rows="2"
             bind:value={detailNotes}
-            placeholder="Add notes about this design..."></textarea>
-          <div class="flex justify-end">
-            <button
-              class="menu-button-primary text-xs px-2.5 py-1"
-              onclick={saveDetailMetadata}
-              disabled={detailSaving || detailNotes === (detailItem?.notes ?? "")}
-            >
-              {detailSaving ? "Saving..." : "Save Notes"}
-            </button>
-          </div>
+            readonly={readOnly}
+            placeholder={readOnly ? "No notes." : "Add notes about this design..."}></textarea>
+          {#if !readOnly}
+            <div class="flex justify-end">
+              <button
+                class="menu-button-primary text-xs px-2.5 py-1"
+                onclick={saveDetailMetadata}
+                disabled={detailSaving || detailNotes === (detailItem?.notes ?? "")}
+              >
+                {detailSaving ? "Saving..." : "Save Notes"}
+              </button>
+            </div>
+          {/if}
         </div>
 
         <!-- Projects -->
@@ -1123,12 +1141,14 @@
                 >
                   <span aria-hidden="true">&#128193;</span>
                   {project.name}
-                  <button
-                    class="opacity-0 group-hover:opacity-100 transition-opacity ml-0.5 text-xs font-bold hover:text-[var(--notice-error-text)] rounded-full hover:bg-black/10 w-4 h-4 inline-flex items-center justify-center leading-none shrink-0"
-                    onclick={() => removeDetailFromProject(project.id)}
-                    disabled={detailSaving}
-                    title="Remove from project">&times;</button
-                  >
+                  {#if !readOnly}
+                    <button
+                      class="opacity-0 group-hover:opacity-100 transition-opacity ml-0.5 text-xs font-bold hover:text-[var(--notice-error-text)] rounded-full hover:bg-black/10 w-4 h-4 inline-flex items-center justify-center leading-none shrink-0"
+                      onclick={() => removeDetailFromProject(project.id)}
+                      disabled={detailSaving}
+                      title="Remove from project">&times;</button
+                    >
+                  {/if}
                 </span>
               {/each}
             </div>
@@ -1136,7 +1156,7 @@
             <p class="text-xs text-[var(--text-muted)] italic">Not assigned to any projects.</p>
           {/if}
 
-          {#if Array.isArray(detailItem.availableProjects) && detailItem.availableProjects.length > 0}
+          {#if !readOnly && Array.isArray(detailItem.availableProjects) && detailItem.availableProjects.length > 0}
             <div class="flex gap-2 pt-0.5">
               <select
                 class="ui-select-input flex-1 px-2.5 py-1.5 text-sm"
@@ -1159,42 +1179,46 @@
           {/if}
         </div>
 
-        <!-- Delete -->
-        <div class="flex justify-end pt-0.5 pb-2">
-          <button
-            class="menu-button-secondary text-[var(--notice-error-text)] border-[var(--notice-error-border)] hover:bg-[var(--notice-error-bg)] text-xs px-2.5 py-1.5"
-            onclick={openDeleteModal}
-            disabled={detailSaving}>Delete design</button
-          >
-        </div>
+        {#if !readOnly}
+          <!-- Delete -->
+          <div class="flex justify-end pt-0.5 pb-2">
+            <button
+              class="menu-button-secondary text-[var(--notice-error-text)] border-[var(--notice-error-border)] hover:bg-[var(--notice-error-bg)] text-xs px-2.5 py-1.5"
+              onclick={openDeleteModal}
+              disabled={detailSaving}>Delete design</button
+            >
+          </div>
+        {/if}
       </div>
     </div>
   {/if}
 </div>
 
-<!-- Shared Delete Modal -->
-<DeleteDesignsModal
-  designIds={detailItem?.id != null ? [detailItem.id] : []}
-  previewItems={detailItem
-    ? [
-        {
-          id: detailItem.id,
-          filename: detailItem.filename ?? "",
-          filepath: detailItem.filepath ?? "",
-          dataUrl: detailItem.imageDataUrl ?? null,
-        },
-      ]
-    : []}
-  open={detailDeleteModalOpen}
-  onClose={closeDeleteModal}
-  onDeleted={handleDetailDeleteResult}
-/>
+{#if !readOnly}
+  <!-- Shared Delete Modal -->
+  <DeleteDesignsModal
+    designIds={detailItem?.id != null ? [detailItem.id] : []}
+    previewItems={detailItem
+      ? [
+          {
+            id: detailItem.id,
+            filename: detailItem.filename ?? "",
+            filepath: detailItem.filepath ?? "",
+            dataUrl: detailItem.imageDataUrl ?? null,
+          },
+        ]
+      : []}
+    open={detailDeleteModalOpen}
+    onClose={closeDeleteModal}
+    onDeleted={handleDetailDeleteResult}
+  />
 
-<TagSelectionModal
-  designId={detailItem?.id ?? 0}
-  designName={detailItem?.filename ?? ""}
-  allTags={Array.isArray(detailItem?.allTags) ? detailItem.allTags : []}
-  selectedTagIds={detailTagSelection}
-  open={browseBulkModalOpen}
-  onClose={closeDetailTagModal}
-/>
+  <TagSelectionModal
+    designId={detailItem?.id ?? 0}
+    designName={detailItem?.filename ?? ""}
+    allTags={Array.isArray(detailItem?.allTags) ? detailItem.allTags : []}
+    selectedTagIds={detailTagSelection}
+    open={browseBulkModalOpen}
+    onClose={closeDetailTagModal}
+  />
+{/if}

@@ -100,6 +100,14 @@
           sync when you switch back.
         </li>
         <li>
+          <strong>Read-Only windows:</strong> Click <strong>Read-Only Window</strong> in the top bar
+          (or launch the app a second time) to open a separate Read-Only window for dual-monitor or
+          <strong>Alt+Tab</strong> comparison. Clear top banners distinguish the
+          <em>Main Window (Editing)</em> from <em>Read-Only Window</em>, unsafe admin and editing
+          controls are hidden in Read-Only windows, and edits in the main window refresh
+          automatically.
+        </li>
+        <li>
           <strong>Sorting:</strong> Sort by Date Added, Date Updated, Name, Rating, Stitched, or
           <em>Folder</em> (folder order with filenames sorted A&ndash;Z).
         </li>

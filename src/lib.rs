@@ -12,6 +12,7 @@ pub mod models;
 pub mod paths;
 pub mod png_writer;
 pub mod readers;
+pub mod readonly_window;
 pub mod routes;
 pub mod services;
 pub mod settings;

@@ -2440,6 +2440,80 @@ body:has(.browse-design-checkbox:checked) .browse-bulk-bar {
   cursor: not-allowed;
 }
 
+.window-mode-banner {
+  border-bottom: 1px solid var(--border-default);
+  font-size: 0.8125rem;
+}
+
+.window-mode-banner-readonly {
+  background: var(--notice-warn-bg);
+  border-bottom-color: var(--notice-warn-border);
+  color: var(--notice-warn-text);
+}
+
+.window-mode-banner-editing {
+  background: var(--notice-info-bg);
+  border-bottom-color: var(--notice-info-border);
+  color: var(--notice-info-text);
+}
+
+.window-mode-banner-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.window-mode-banner-btn {
+  padding: 0.2rem 0.65rem;
+  border-radius: 0.35rem;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.window-mode-banner-btn:hover {
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.menu-readonly-btn {
+  padding: 0.25rem 0.6rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.menu-readonly-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.menu-readonly-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.menu-readonly-pill {
+  padding: 0.2rem 0.6rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
 .tag-chooser-overlay {
   padding: 1rem;
   box-sizing: border-box;

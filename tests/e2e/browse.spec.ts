@@ -1772,4 +1772,59 @@ test.describe("responsive grid columns", () => {
     await expect(page.getByTestId("browse-search-tab")).toHaveCount(1);
     await expect(page.getByTestId("browse-close-tab-btn")).toHaveCount(0);
   });
+
+  test("read-only window mode shows banner, hides unsafe menus/controls, and blocks admin routes", async ({
+    page,
+  }) => {
+    const baseUrl = await page.evaluate(
+      () => `${window.location.origin}${window.location.pathname}`,
+    );
+    await page.goto(`${baseUrl}?readonly=1#/designs`);
+    await expect(page.getByTestId("readonly-window-banner")).toBeVisible();
+    await expect(page.getByTestId("readonly-window-banner")).toContainText(
+      "Read-Only Window",
+    );
+
+    // Unsafe nav links are hidden
+    await expect(page.getByRole("link", { name: "Import" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Projects" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Manage Data" })).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByRole("link", { name: "Batch Operations" }),
+    ).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "System" })).toHaveCount(0);
+
+    // Browse checkboxes and card project dropdowns are hidden
+    await expect
+      .poll(() => browseCards(page).count(), { timeout: 30_000 })
+      .toBeGreaterThan(0);
+    await expect(page.locator(".browse-design-checkbox")).toHaveCount(0);
+    await expect(page.locator(".browse-row-checkbox")).toHaveCount(0);
+    await expect(page.locator(".browse-card-project-details")).toHaveCount(0);
+
+    // Direct navigation to an unsafe route redirects back to Browse
+    await page.evaluate(() => {
+      window.location.hash = "#/admin/system/settings";
+    });
+    await expect(
+      page.getByRole("heading", { name: "Browse Designs" }),
+    ).toBeVisible();
+
+    // Opening a design in Design Detail hides Delete & Choose tags controls
+    await browseCards(page).first().locator(".browse-card-link").click();
+    await expect(
+      page.getByRole("button", { name: /Back to Browse/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Delete design" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Choose tags..." }),
+    ).toHaveCount(0);
+
+    // Restore normal URL for subsequent tests
+    await page.goto(`${baseUrl}#/designs`);
+  });
 });

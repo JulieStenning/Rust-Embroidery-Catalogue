@@ -26,7 +26,8 @@
    *   onHandleBrowseCardOpenDetail: (event: MouseEvent, item: BrowseDesignCard) => void,
    *   onHandleBrowseCardProjectDetailsToggle: (item: BrowseDesignCard, target: HTMLDetailsElement) => void,
    *   isBrowseCardProjectChecked: (item: BrowseDesignCard, projectId: number) => boolean,
-   *   onUpdateBrowseCardProjectPending: (designId: number, projectId: number, checked: boolean) => void
+   *   onUpdateBrowseCardProjectPending: (designId: number, projectId: number, checked: boolean) => void,
+   *   readOnly?: boolean
    * }}
    */
   let {
@@ -49,6 +50,7 @@
     onHandleBrowseCardProjectDetailsToggle,
     isBrowseCardProjectChecked,
     onUpdateBrowseCardProjectPending,
+    readOnly = false,
   } = $props();
 </script>
 
@@ -89,24 +91,28 @@
     {#each browsePageRows as rowItems, rowIndex (rowIndex)}
       <div
         class="browse-grid-row grid gap-4"
-        style={`grid-template-columns: 2rem repeat(${browseGridColumns}, minmax(0, 1fr));`}
+        style={readOnly
+          ? `grid-template-columns: repeat(${browseGridColumns}, minmax(0, 1fr));`
+          : `grid-template-columns: 2rem repeat(${browseGridColumns}, minmax(0, 1fr));`}
       >
-        <!-- Row selector checkbox -->
-        <label
-          class="browse-row-selector flex items-center justify-center bg-[var(--surface-card-subtle)] border border-[var(--border-default)] rounded cursor-pointer select-none"
-          title={`Select row ${rowIndex + 1}`}
-        >
-          <span class="sr-only">Select row {rowIndex + 1}</span>
-          <input
-            type="checkbox"
-            class="browse-row-checkbox rounded ui-checkbox"
-            checked={isBrowseRowFullySelected(rowItems)}
-            onchange={() => onToggleBrowseRowSelection(rowItems)}
-          />
-        </label>
+        {#if !readOnly}
+          <!-- Row selector checkbox -->
+          <label
+            class="browse-row-selector flex items-center justify-center bg-[var(--surface-card-subtle)] border border-[var(--border-default)] rounded cursor-pointer select-none"
+            title={`Select row ${rowIndex + 1}`}
+          >
+            <span class="sr-only">Select row {rowIndex + 1}</span>
+            <input
+              type="checkbox"
+              class="browse-row-checkbox rounded ui-checkbox"
+              checked={isBrowseRowFullySelected(rowItems)}
+              onchange={() => onToggleBrowseRowSelection(rowItems)}
+            />
+          </label>
+        {/if}
 
         {#each rowItems as item (item.id)}
-          {@const isSelected = browseSelectedIds.has(item.id)}
+          {@const isSelected = !readOnly && browseSelectedIds.has(item.id)}
           <article
             class="browse-card border border-[var(--border-default)] bg-[var(--surface-card)] rounded-lg overflow-hidden shadow-sm flex flex-col hover:shadow transition relative {isSelected
               ? 'browse-card-selected'
@@ -114,34 +120,36 @@
             data-id={item.id}
             data-selected={isSelected ? "true" : "false"}
           >
-            <!-- Selection checkbox with enlarged corner hit zone -->
-            <label
-              class="browse-card-checkbox-zone absolute top-0 left-0 z-10 cursor-pointer select-none"
-              data-testid="browse-card-checkbox-zone"
-            >
-              <input
-                type="checkbox"
-                class="browse-design-checkbox rounded ui-checkbox"
-                aria-label={`Select ${item.filename}`}
-                checked={isSelected}
-                onclick={(event) => {
-                  const nextChecked = event.currentTarget.checked;
-                  if (nextChecked !== browseSelectedIds.has(item.id)) {
-                    onToggleBrowseCardSelection(item.id, nextChecked, {
-                      shiftKey: event.shiftKey,
-                    });
-                  }
-                }}
-                oninput={(event) => {
-                  const nextChecked = event.currentTarget.checked;
-                  if (nextChecked !== browseSelectedIds.has(item.id)) {
-                    onToggleBrowseCardSelection(item.id, nextChecked, { shiftKey: false });
-                  }
-                }}
-                disabled={browseSelectionLocked ||
-                  (browseSelectedIds.size >= browseBulkDeleteMax && !isSelected)}
-              />
-            </label>
+            {#if !readOnly}
+              <!-- Selection checkbox with enlarged corner hit zone -->
+              <label
+                class="browse-card-checkbox-zone absolute top-0 left-0 z-10 cursor-pointer select-none"
+                data-testid="browse-card-checkbox-zone"
+              >
+                <input
+                  type="checkbox"
+                  class="browse-design-checkbox rounded ui-checkbox"
+                  aria-label={`Select ${item.filename}`}
+                  checked={isSelected}
+                  onclick={(event) => {
+                    const nextChecked = event.currentTarget.checked;
+                    if (nextChecked !== browseSelectedIds.has(item.id)) {
+                      onToggleBrowseCardSelection(item.id, nextChecked, {
+                        shiftKey: event.shiftKey,
+                      });
+                    }
+                  }}
+                  oninput={(event) => {
+                    const nextChecked = event.currentTarget.checked;
+                    if (nextChecked !== browseSelectedIds.has(item.id)) {
+                      onToggleBrowseCardSelection(item.id, nextChecked, { shiftKey: false });
+                    }
+                  }}
+                  disabled={browseSelectionLocked ||
+                    (browseSelectedIds.size >= browseBulkDeleteMax && !isSelected)}
+                />
+              </label>
+            {/if}
 
             <button
               class="browse-card-link w-full text-left flex flex-col flex-1"
@@ -291,43 +299,45 @@
               </div>
             </button>
 
-            <details
-              class="browse-card-project-details px-4 py-2 border-t border-[var(--border-subtle)] no-print"
-              ontoggle={(event) =>
-                onHandleBrowseCardProjectDetailsToggle(item, event.currentTarget)}
-            >
-              <summary
-                class="browse-card-project-summary text-xs font-semibold cursor-pointer select-none text-[var(--text-secondary)]"
+            {#if !readOnly}
+              <details
+                class="browse-card-project-details px-4 py-2 border-t border-[var(--border-subtle)] no-print"
+                ontoggle={(event) =>
+                  onHandleBrowseCardProjectDetailsToggle(item, event.currentTarget)}
               >
-                + Add to project
-              </summary>
-              <div
-                class="ui-checkbox-list-shell mt-1.5 max-h-36 overflow-auto px-2 py-1.5 border border-[var(--border-default)] bg-[var(--surface-input)] rounded space-y-1"
-              >
-                {#each browseProjects as project}
-                  <label
-                    class="ui-field-label flex items-center gap-1.5 text-xs text-[var(--text-primary)] cursor-pointer"
-                  >
-                    <input
-                      type="checkbox"
-                      class="ui-checkbox rounded"
-                      checked={isBrowseCardProjectChecked(item, project.id)}
-                      onchange={(event) =>
-                        onUpdateBrowseCardProjectPending(
-                          item.id,
-                          project.id,
-                          event.currentTarget.checked
-                        )}
-                    />
-                    <span>{project.name}</span>
-                  </label>
-                {:else}
-                  <p class="text-[11px] text-[var(--text-muted)] italic px-1 py-0.5">
-                    No projects found. Create one first.
-                  </p>
-                {/each}
-              </div>
-            </details>
+                <summary
+                  class="browse-card-project-summary text-xs font-semibold cursor-pointer select-none text-[var(--text-secondary)]"
+                >
+                  + Add to project
+                </summary>
+                <div
+                  class="ui-checkbox-list-shell mt-1.5 max-h-36 overflow-auto px-2 py-1.5 border border-[var(--border-default)] bg-[var(--surface-input)] rounded space-y-1"
+                >
+                  {#each browseProjects as project}
+                    <label
+                      class="ui-field-label flex items-center gap-1.5 text-xs text-[var(--text-primary)] cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        class="ui-checkbox rounded"
+                        checked={isBrowseCardProjectChecked(item, project.id)}
+                        onchange={(event) =>
+                          onUpdateBrowseCardProjectPending(
+                            item.id,
+                            project.id,
+                            event.currentTarget.checked
+                          )}
+                      />
+                      <span>{project.name}</span>
+                    </label>
+                  {:else}
+                    <p class="text-[11px] text-[var(--text-muted)] italic px-1 py-0.5">
+                      No projects found. Create one first.
+                    </p>
+                  {/each}
+                </div>
+              </details>
+            {/if}
           </article>
         {/each}
       </div>
