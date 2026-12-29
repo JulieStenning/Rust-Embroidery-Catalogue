@@ -9,7 +9,7 @@ Embroidery Catalogue reads technical stitch metadata from digital embroidery fil
 
 ## View colour and stitch counts
 
-1. Open **Browse** from the top menu and click any design card.
+1. Open [Browse](#/designs) from the top menu and double-click any design card.
 2. In the design detail view, review the **Technical Details** section:
    - Stitches badge (total stitches)
    - Colours badge (distinct thread count)

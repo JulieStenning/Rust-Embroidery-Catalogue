@@ -882,8 +882,20 @@ test.describe("selection and bulk toolbar", () => {
     await expect(header).toContainText("2 of 4 selected");
     await expect(cards.nth(1)).toHaveAttribute("data-selected", "false");
 
-    // Plain-clicking the 4th card opens Design Detail, and returning via Back keeps cards 1 & 3 checked.
+    // Plain single-clicking the 4th card opens the tag chooser for that single design
+    // without disturbing the existing checked selection (cards 1 & 3).
     await cards.nth(3).locator("button.browse-card-link").click();
+    const singleTagDialog = page.getByRole("dialog", {
+      name: "Choose Tags for Selected Designs",
+    });
+    await expect(singleTagDialog).toBeVisible();
+    await expect(singleTagDialog).toContainText("1 design selected.");
+    await singleTagDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(singleTagDialog).toHaveCount(0);
+    await expect(header).toContainText("2 of 4 selected");
+
+    // Double-clicking the 4th card opens Design Detail, and returning via Back keeps cards 1 & 3 checked.
+    await cards.nth(3).locator("button.browse-card-link").dblclick();
     await expect(page).toHaveURL(/#\/designs\/\d+/);
     await page.getByRole("button", { name: /Back to Browse/i }).click();
     await expect(
@@ -924,8 +936,8 @@ test.describe("navigation persistence", () => {
     await needsAttention(page).selectOption("all");
     await expectTitles(page, ["ZZ-broken-2.pes", "ZZ-broken.pes"]);
 
-    // Open a flagged design, then return to Browse.
-    await browseCards(page).first().locator(".browse-card-link").click();
+    // Open a flagged design via double-click, then return to Browse.
+    await browseCards(page).first().locator(".browse-card-link").dblclick();
     await expect(page).toHaveURL(/#\/designs\/\d+/);
 
     await gotoRoute(page, "#/designs");
@@ -1468,10 +1480,31 @@ test.describe("search scoping re-runs", () => {
 });
 
 test.describe("card navigation and scroll restore", () => {
-  test("opens Design Detail from any card", async ({ page }) => {
+  test("opens the tag chooser on single click and Design Detail on double click", async ({
+    page,
+  }) => {
     await openBrowse(page);
-    await browseCards(page).first().locator(".browse-card-link").click();
+    const firstCardLink = browseCards(page)
+      .first()
+      .locator(".browse-card-link");
+
+    // Single click opens the tag chooser modal for that single design.
+    await firstCardLink.click();
+    const dialog = page.getByRole("dialog", {
+      name: "Choose Tags for Selected Designs",
+    });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("1 design selected.");
+    await expect(page).toHaveURL(/#\/designs$/);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    // Double click opens Design Detail directly without opening the tag modal.
+    await firstCardLink.dblclick();
     await expect(page).toHaveURL(/#\/designs\/\d+/);
+    await expect(
+      page.getByRole("dialog", { name: "Choose Tags for Selected Designs" }),
+    ).toHaveCount(0);
   });
 
   test("restores the previous scroll position on return", async ({ page }) => {
@@ -1482,7 +1515,7 @@ test.describe("card navigation and scroll restore", () => {
     await page.waitForTimeout(200);
 
     const lastCard = browseCards(page).last();
-    await lastCard.locator(".browse-card-link").click();
+    await lastCard.locator(".browse-card-link").dblclick();
     await expect(page).toHaveURL(/#\/designs\/\d+/);
 
     // Return to Browse via Back to Browse button

@@ -2430,7 +2430,7 @@ describe("BrowseView", () => {
       expect(adapterMocks.getDesignIds).not.toHaveBeenCalled();
 
       const firstCardTitle = screen.getByText("design-1.pes");
-      await fireEvent.click(firstCardTitle);
+      await fireEvent.dblClick(firstCardTitle);
       await settle();
 
       expect(adapterMocks.getDesignIds).toHaveBeenCalledTimes(1);
@@ -2581,7 +2581,46 @@ describe("BrowseView", () => {
   // -------------------------------------------------------------------------
 
   describe("design card interactions", () => {
-    it("navigates to design detail when a card is clicked", async () => {
+    it("opens the tag chooser for a single design on single click and applies tags to that design", async () => {
+      adapterMocks.getBrowseTags.mockResolvedValue(
+        listResponse([
+          { id: 10, description: "Floral", tag_group: "image" },
+          { id: 20, description: "Applique", tag_group: "stitching" },
+        ])
+      );
+      adapterMocks.getBrowseDesigns.mockResolvedValue(
+        listResponse([design({ id: 42, filename: "rose.pes", tags: ["Floral"] })])
+      );
+
+      const { navigateTo } = renderBrowse();
+
+      await screen.findByText("rose.pes");
+
+      // Single-click the card's link button.
+      const cardButton = document.querySelector(".browse-card-link") as HTMLButtonElement;
+      await fireEvent.click(cardButton);
+
+      expect(navigateTo).not.toHaveBeenCalled();
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByText("Choose Tags for Selected Designs")).toBeInTheDocument();
+      expect(within(dialog).getByText("1 design selected.")).toBeInTheDocument();
+      expect(within(dialog).getByRole("checkbox", { name: /Floral/i })).toHaveAttribute(
+        "aria-checked",
+        "true"
+      );
+
+      await fireEvent.click(within(dialog).getByRole("checkbox", { name: /Applique/i }));
+      await fireEvent.click(within(dialog).getByRole("button", { name: "Apply tags" }));
+
+      await waitFor(() => {
+        expect(adapterMocks.bulkSetTagsForDesigns).toHaveBeenCalledWith([42], [10, 20], [], false, {
+          imageTagsVerified: true,
+          stitchingTagsVerified: true,
+        });
+      });
+    });
+
+    it("navigates to design detail on double click and cancels the pending single-click tag modal", async () => {
       adapterMocks.getBrowseDesigns.mockResolvedValue(
         listResponse([design({ id: 42, filename: "rose.pes" })])
       );
@@ -2590,11 +2629,63 @@ describe("BrowseView", () => {
 
       await screen.findByText("rose.pes");
 
-      // Click the card's link button.
+      vi.useFakeTimers();
+      try {
+        const cardButton = document.querySelector(".browse-card-link") as HTMLButtonElement;
+        // Simulate real browser double-click sequence: click(1) -> click(2) -> dblclick.
+        await fireEvent.click(cardButton, { detail: 1 });
+        await fireEvent.click(cardButton, { detail: 2 });
+        await fireEvent.dblClick(cardButton);
+
+        expect(navigateTo).toHaveBeenCalledWith("#/designs/42");
+        vi.advanceTimersByTime(500);
+        await tick();
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("opens the tag chooser after the mouse single-click delay when no second click arrives", async () => {
+      adapterMocks.getBrowseDesigns.mockResolvedValue(
+        listResponse([design({ id: 42, filename: "rose.pes" })])
+      );
+
+      const { navigateTo } = renderBrowse();
+
+      await screen.findByText("rose.pes");
+
+      vi.useFakeTimers();
+      try {
+        const cardButton = document.querySelector(".browse-card-link") as HTMLButtonElement;
+        await fireEvent.click(cardButton, { detail: 1 });
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+        vi.advanceTimersByTime(300);
+        await tick();
+
+        expect(navigateTo).not.toHaveBeenCalled();
+        expect(screen.getByRole("dialog")).toBeInTheDocument();
+        expect(screen.getByText("1 design selected.")).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("navigates to design detail on single click in read-only mode", async () => {
+      adapterMocks.getBrowseDesigns.mockResolvedValue(
+        listResponse([design({ id: 42, filename: "rose.pes" })])
+      );
+
+      const { navigateTo } = renderBrowse({ readOnly: true });
+
+      await screen.findByText("rose.pes");
+
       const cardButton = document.querySelector(".browse-card-link") as HTMLButtonElement;
-      await fireEvent.click(cardButton);
+      await fireEvent.click(cardButton, { detail: 1 });
 
       expect(navigateTo).toHaveBeenCalledWith("#/designs/42");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
     it("shows 'Loading image...' when previews are loading", async () => {
@@ -3551,8 +3642,17 @@ describe("BrowseView", () => {
       expect(screen.getByText("1 design selected")).toBeInTheDocument();
       expect(cards[0]).toHaveAttribute("data-selected", "false");
 
-      // Plain click still opens Design Detail even when designs are selected.
+      // Plain single-click opens the tag chooser for that single design without changing checked cards.
       await fireEvent.click(cardButtons[0]);
+      expect(navigateTo).not.toHaveBeenCalled();
+      const singleDialog = screen.getByRole("dialog");
+      expect(within(singleDialog).getByText("1 design selected.")).toBeInTheDocument();
+      await fireEvent.click(within(singleDialog).getByRole("button", { name: "Cancel" }));
+      expect(screen.getByText("1 design selected")).toBeInTheDocument();
+      expect(cards[1]).toHaveAttribute("data-selected", "true");
+
+      // Plain double-click opens Design Detail even when designs are selected.
+      await fireEvent.dblClick(cardButtons[0]);
       expect(navigateTo).toHaveBeenCalledWith("#/designs/1");
     });
 
@@ -3652,9 +3752,7 @@ describe("BrowseView", () => {
           total_pages: 1,
           error: "pool timed out while waiting for an open connection",
         })
-        .mockResolvedValueOnce(
-          listResponse([design({ id: 42, filename: "recovered-train.pes" })])
-        );
+        .mockResolvedValueOnce(listResponse([design({ id: 42, filename: "recovered-train.pes" })]));
 
       renderBrowse();
 
@@ -3673,9 +3771,7 @@ describe("BrowseView", () => {
 
     it("ignores cancelled browse responses without showing an error or clearing existing results", async () => {
       adapterMocks.getBrowseDesigns
-        .mockResolvedValueOnce(
-          listResponse([design({ id: 7, filename: "steam-engine.pes" })])
-        )
+        .mockResolvedValueOnce(listResponse([design({ id: 7, filename: "steam-engine.pes" })]))
         .mockResolvedValueOnce({
           source: "cancelled",
           cancelled: true,

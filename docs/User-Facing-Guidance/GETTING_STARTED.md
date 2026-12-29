@@ -41,7 +41,7 @@ On first launch, the setup wizard guides you through your basic preferences:
 1. Click **Browse** in the top navigation bar.
 2. Use the search bar to find designs by title, filename, designer, or tag.
 3. Use the filter panel on the left to filter by hoop size, format, stitch count, or stitch type.
-4. Click any design card to open its detail page, view colours, technical stitch data, or open the design in your default embroidery software.
+4. Single-click any design card to open the tag chooser for that design, or double-click a card to open its detail page, view colours, technical stitch data, or open the design in your default embroidery software.
 
 ---
 

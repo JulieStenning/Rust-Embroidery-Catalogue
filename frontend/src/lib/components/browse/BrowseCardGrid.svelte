@@ -23,7 +23,8 @@
    *   isBrowseRowFullySelected: (rowItems: BrowseDesignCard[]) => boolean,
    *   onToggleBrowseRowSelection: (rowItems: BrowseDesignCard[]) => void,
    *   onToggleBrowseCardSelection: (id: number, checked: boolean, options?: { shiftKey?: boolean }) => void,
-   *   onHandleBrowseCardOpenDetail: (event: MouseEvent, item: BrowseDesignCard) => void,
+   *   onHandleBrowseCardClick: (event: MouseEvent, item: BrowseDesignCard) => void,
+   *   onHandleBrowseCardDoubleClick: (event: MouseEvent, item: BrowseDesignCard) => void,
    *   onHandleBrowseCardProjectDetailsToggle: (item: BrowseDesignCard, target: HTMLDetailsElement) => void,
    *   isBrowseCardProjectChecked: (item: BrowseDesignCard, projectId: number) => boolean,
    *   onUpdateBrowseCardProjectPending: (designId: number, projectId: number, checked: boolean) => void,
@@ -46,7 +47,8 @@
     isBrowseRowFullySelected,
     onToggleBrowseRowSelection,
     onToggleBrowseCardSelection,
-    onHandleBrowseCardOpenDetail,
+    onHandleBrowseCardClick,
+    onHandleBrowseCardDoubleClick,
     onHandleBrowseCardProjectDetailsToggle,
     isBrowseCardProjectChecked,
     onUpdateBrowseCardProjectPending,
@@ -158,7 +160,8 @@
                   event.preventDefault();
                 }
               }}
-              onclick={(event) => onHandleBrowseCardOpenDetail(event, item)}
+              onclick={(event) => onHandleBrowseCardClick(event, item)}
+              ondblclick={(event) => onHandleBrowseCardDoubleClick(event, item)}
             >
               {#if item.isMasterOnly}
                 <div

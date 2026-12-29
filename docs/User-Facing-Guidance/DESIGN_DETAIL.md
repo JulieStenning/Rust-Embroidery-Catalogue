@@ -1,6 +1,6 @@
 # Design Detail
 
-Click any design card in [Browse](#/browse) to open its detail page. Here you can inspect full technical metadata, update tags and notes, open the design file in your embroidery software, or print a summary sheet.
+Double-click any design card in [Browse](#/designs) to open its detail page. Here you can inspect full technical metadata, update tags and notes, open the design file in your embroidery software, or print a summary sheet.
 
 ---
 

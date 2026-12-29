@@ -116,6 +116,8 @@
   /** @type {HTMLDivElement | null} */
   let browseBulkBarNode = $state(null);
   let browseBulkModalOpen = $state(false);
+  /** @type {number[]} */
+  let browseTagModalTargetIds = $state([]);
   let browseApplyingTags = $state(false);
   /** @type {Array<number | string>} */
   let browseBulkTagAddIds = $state([]);
@@ -133,7 +135,10 @@
   let browseCardProjectPendingById = $state({});
   let browseDeleteConfirmOpen = $state(false);
   const BROWSE_BULK_DELETE_MAX = 200;
+  const BROWSE_CARD_CLICK_DELAY_MS = 250;
   const BROWSE_PAGE_SIZE_OPTIONS = [50, 100, 150, 200];
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let browseCardClickTimer = null;
   const BROWSE_PAGE_SIZE_STORAGE_KEY = "embroidery_catalogue_browse_page_size";
   const BROWSE_PREVIEW_CHUNK_SIZE = 50;
 
@@ -632,6 +637,7 @@
       clearTimeout(browseQTimer);
       browseQTimer = null;
     }
+    clearPendingBrowseCardClick();
     browseSearchRequestId++;
     browseLoading = false;
     void cancelBrowseSearch();
@@ -1125,11 +1131,18 @@
     updateBrowseFilter(key, next);
   }
 
-  // Bulk Actions
-  function openBulkTagModal() {
-    if (browseSelectedIds.size === 0) return;
+  // Bulk & Single-Card Tagging Actions
+  /** @param {Array<number | string>} targetIds */
+  function openTagModalForIds(targetIds) {
+    if (readOnly || busyActive || browseApplyingTags) return;
 
-    const selectedDesigns = browseItems.filter((item) => browseSelectedIds.has(item.id));
+    const normalizedIds = Array.from(
+      new Set(targetIds.map(Number).filter((id) => Number.isFinite(id) && id > 0))
+    );
+    if (normalizedIds.length === 0) return;
+
+    const targetIdSet = new Set(normalizedIds);
+    const selectedDesigns = browseItems.filter((item) => targetIdSet.has(item.id));
     const totalSelected = selectedDesigns.length;
     const checkedIds = /** @type {Array<number | string>} */ ([]);
     const indeterminateIds = /** @type {Array<number | string>} */ ([]);
@@ -1165,6 +1178,7 @@
       }
     }
 
+    browseTagModalTargetIds = normalizedIds;
     browseBulkVerifyImage = true;
     browseBulkVerifyStitching = true;
     browseBulkTagAddIds = checkedIds;
@@ -1175,12 +1189,18 @@
     browseBulkModalOpen = true;
   }
 
+  function openBulkTagModal() {
+    if (browseSelectedIds.size === 0) return;
+    openTagModalForIds(Array.from(browseSelectedIds));
+  }
+
   /**
    * @param {boolean} [force]
    */
   function closeBulkTagModal(force = false) {
     if (browseApplyingTags && !force) return;
     browseBulkModalOpen = false;
+    browseTagModalTargetIds = [];
   }
 
   /**
@@ -1252,8 +1272,9 @@
   }
 
   async function applyBulkTags() {
-    if (browseSelectedIds.size === 0 || browseApplyingTags || busyActive) return;
+    if (browseTagModalTargetIds.length === 0 || browseApplyingTags || busyActive) return;
 
+    const targetIds = [...browseTagModalTargetIds];
     const clearAll = browseBulkClearAll;
     // When 'Untagged' is active, `clear_all_tags` wipes every original tag and
     // any tags the user ticked afterwards become the replacement set, so we must
@@ -1268,13 +1289,10 @@
     beginBusy("Applying bulk tags");
     try {
       const result = /** @type {BulkSetTagsResult} */ (
-        await bulkSetTagsForDesigns(
-          Array.from(browseSelectedIds),
-          addIds,
-          browseBulkTagRemoveIds,
-          clearAll,
-          { imageTagsVerified, stitchingTagsVerified }
-        )
+        await bulkSetTagsForDesigns(targetIds, addIds, browseBulkTagRemoveIds, clearAll, {
+          imageTagsVerified,
+          stitchingTagsVerified,
+        })
       );
       if (result?.persisted) {
         addToast(
@@ -1552,8 +1570,68 @@
     navigateTo(`#/designs/${item.id}`);
   }
 
+  function clearPendingBrowseCardClick() {
+    if (browseCardClickTimer) {
+      clearTimeout(browseCardClickTimer);
+      browseCardClickTimer = null;
+    }
+  }
+
   /** @param {MouseEvent} event @param {BrowseDesignCard | { id: number | string }} item */
-  function handleBrowseCardOpenDetail(event, item) {
+  function handleBrowseCardClick(event, item) {
+    const anyProjectDropdownOpen = getBrowseCardProjectDropdowns().some((dropdown) =>
+      dropdown.hasAttribute("open")
+    );
+    if (anyProjectDropdownOpen) {
+      clearPendingBrowseCardClick();
+      event.preventDefault();
+      event.stopPropagation();
+      closeBrowseCardProjectDropdowns();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      clearPendingBrowseCardClick();
+      event.preventDefault();
+      event.stopPropagation();
+      if (!browseSelectionLocked) {
+        const targetId = Number(item.id);
+        toggleBrowseCardSelection(targetId, !browseSelectedIds.has(targetId), {
+          shiftKey: event.shiftKey,
+        });
+      }
+      return;
+    }
+    if (readOnly) {
+      clearPendingBrowseCardClick();
+      openDesignDetail(item);
+      return;
+    }
+    // Second click of a double-click: cancel the pending single-click tag modal
+    // so `ondblclick` can navigate straight to Design Detail.
+    if (event.detail >= 2) {
+      clearPendingBrowseCardClick();
+      return;
+    }
+    // Keyboard activation (Enter/Space) fires click with detail === 0 and has
+    // no double-click counterpart, so open the tag chooser immediately.
+    if (event.detail === 0) {
+      clearPendingBrowseCardClick();
+      openTagModalForIds([Number(item.id)]);
+      return;
+    }
+    // Delay mouse single-click briefly to distinguish it from a double-click
+    // that opens Design Detail.
+    clearPendingBrowseCardClick();
+    const targetId = Number(item.id);
+    browseCardClickTimer = setTimeout(() => {
+      browseCardClickTimer = null;
+      openTagModalForIds([targetId]);
+    }, BROWSE_CARD_CLICK_DELAY_MS);
+  }
+
+  /** @param {MouseEvent} event @param {BrowseDesignCard | { id: number | string }} item */
+  function handleBrowseCardDoubleClick(event, item) {
+    clearPendingBrowseCardClick();
     const anyProjectDropdownOpen = getBrowseCardProjectDropdowns().some((dropdown) =>
       dropdown.hasAttribute("open")
     );
@@ -1564,14 +1642,6 @@
       return;
     }
     if (event.ctrlKey || event.metaKey || event.shiftKey) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (!browseSelectionLocked) {
-        const targetId = Number(item.id);
-        toggleBrowseCardSelection(targetId, !browseSelectedIds.has(targetId), {
-          shiftKey: event.shiftKey,
-        });
-      }
       return;
     }
     openDesignDetail(item);
@@ -1745,6 +1815,7 @@
       clearTimeout(browseQTimer);
       browseQTimer = null;
     }
+    clearPendingBrowseCardClick();
     browseSearchRequestId++;
   });
 </script>
@@ -1838,7 +1909,8 @@
     {isBrowseRowFullySelected}
     onToggleBrowseRowSelection={toggleBrowseRowSelection}
     onToggleBrowseCardSelection={toggleBrowseCardSelection}
-    onHandleBrowseCardOpenDetail={handleBrowseCardOpenDetail}
+    onHandleBrowseCardClick={handleBrowseCardClick}
+    onHandleBrowseCardDoubleClick={handleBrowseCardDoubleClick}
     onHandleBrowseCardProjectDetailsToggle={handleBrowseCardProjectDetailsToggle}
     {isBrowseCardProjectChecked}
     onUpdateBrowseCardProjectPending={updateBrowseCardProjectPending}
@@ -1907,7 +1979,7 @@
   <BrowseBulkTagModal
     open={browseBulkModalOpen}
     applying={browseApplyingTags}
-    selectedCount={browseSelectedCount}
+    selectedCount={browseTagModalTargetIds.length}
     groupedTagOptions={browseGroupedTagOptions}
     clearAll={browseBulkClearAll}
     verifyImage={browseBulkVerifyImage}

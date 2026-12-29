@@ -45,7 +45,7 @@ Stitch types are detected automatically during import. To update older designs:
 
 | Problem | What to do |
 |---|---|
-| A design received an incorrect stitch tag | Open the design in [Browse](#/browse), click its card, and click the **✕** on the tag chip to remove it. User-edited tags are never overwritten by automated runs unless you explicitly choose to overwrite verified tags. |
+| A design received an incorrect stitch tag | Open [Browse](#/designs), single-click the design card to open the tag chooser, untick the incorrect tag, and click **Apply tags** (or double-click the card to open its detail page and remove the tag there). User-edited tags are never overwritten by automated runs unless you explicitly choose to overwrite verified tags. |
 | A specialised design (like FSL) was not detected | Include hints in the design's folder or filename (such as `FSL` or `Lace`), or configure keyword matches in [Admin → Manage Data → Word Matches](#/admin/data/tag-matches). |
 
 ---

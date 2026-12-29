@@ -5,7 +5,8 @@ To manage tags or projects across multiple designs, open [Browse](#/browse) and 
 - **Single card**: Click the top-left corner checkbox, or hold **Ctrl** and click anywhere on the card.
 - **Range**: Select a starting card, then hold **Shift** and click another card (or its checkbox) to select or deselect every card in between.
 - **Row or page**: Use the row checkbox on the left of a row, or click **Select all on page**.
-- **Inspecting details**: Clicking a card normally still opens its details; your ticked selections are kept when you return to [Browse](#/browse).
+- **Quick single-design tagging**: Single-click any design card to open the tag chooser for that design without changing your ticked selections.
+- **Inspecting details**: Double-click any design card to open its details; your ticked selections are kept when you return to [Browse](#/designs).
 
 ---
 

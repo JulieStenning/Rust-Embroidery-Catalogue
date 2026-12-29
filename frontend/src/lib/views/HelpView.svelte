@@ -112,15 +112,16 @@
           <em>Folder</em> (folder order with filenames sorted A&ndash;Z).
         </li>
         <li>
-          <strong>Fast tag verification:</strong> Search with <em>Unverified only</em> ticked to
-          cluster similar designs, adjust <em>Designs per page</em> (50 to 200) to show larger
-          groups at once, select a batch (use <strong>Ctrl+click</strong> on any card to toggle
-          selection, or <strong>Shift+click</strong> to select a range), and use
-          <strong>Choose tags...</strong> to verify tags in bulk. Your page-size choice is remembered
-          automatically, ticked selections stay selected if you open a design's details and return, you
-          can drag the tag window by its title bar to inspect thumbnails underneath, and you can drag
-          its edges or bottom-right corner to resize it (your preferred size is remembered; double-click
-          any resize edge or corner to reset).
+          <strong>Fast tag verification:</strong> Single-click any design card to open the tag
+          chooser for that design, or search with <em>Unverified only</em> ticked to cluster similar
+          designs, adjust <em>Designs per page</em> (50 to 200) to show larger groups at once,
+          select a batch (use <strong>Ctrl+click</strong> on any card to toggle selection, or
+          <strong>Shift+click</strong> to select a range), and use <strong>Choose tags...</strong> to
+          verify tags in bulk. Your page-size choice is remembered automatically, ticked selections stay
+          selected if you double-click a design to open its details and return, you can drag the tag window
+          by its title bar to inspect thumbnails underneath, and you can drag its edges or bottom-right
+          corner to resize it (your preferred size is remembered; double-click any resize edge or corner
+          to reset).
         </li>
       </ul>
       <div
@@ -151,9 +152,9 @@
     <div class="route-card rounded shadow p-4 space-y-3 text-sm">
       <ul class="list-disc list-outside pl-5 space-y-2 text-[var(--text-secondary)]">
         <li>
-          <strong>Open a design:</strong> Click any design card on
+          <strong>Open a design:</strong> Double-click any design card on
           <a href="#/designs" class="text-[var(--text-brand)] hover:underline">Browse</a> to open its
-          detail page.
+          detail page (single-click opens the tag chooser for that design).
         </li>
         <li>
           <strong>Actual size (1:1) &amp; zoom:</strong> Click <strong>Actual Size (1:1)</strong> to inspect

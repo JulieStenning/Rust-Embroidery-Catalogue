@@ -253,8 +253,8 @@ test.describe.serial("Design Detail & Design Print Views", () => {
     )?.trim();
     const firstId = await firstCard.getAttribute("data-id");
 
-    // Click the card link to open detail view with active browse session
-    await firstCard.locator("button.browse-card-link").click();
+    // Double-click the card link to open detail view with active browse session
+    await firstCard.locator("button.browse-card-link").dblclick();
     await expect(page).toHaveURL(new RegExp(`#/designs/${firstId}$`));
 
     // Browse counter should be rendered in the top action bar (e.g. "1 / 51")
