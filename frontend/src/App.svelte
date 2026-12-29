@@ -11,6 +11,7 @@
   import ContextMenu from "./lib/components/ContextMenu.svelte";
   import { initDbMaintenanceEvents } from "./lib/services/dbMaintenanceEvents";
   import { initContextMenuHandler } from "./lib/services/contextMenu";
+  import { addToast } from "./lib/stores/toastStore";
   import { checkInitialSetup, getDatabaseStatus } from "./lib/api/commandAdapter";
   import { getLicenceStatus } from "./lib/api/licenceAdapter";
   import { initTheme } from "./lib/stores/themeStore";
@@ -132,6 +133,7 @@
 
   /** Cleanup function for database migration status listener. */
   let stopMigrationEvents = () => {};
+  let stopSingleInstanceEvents = () => {};
 
   // Subscribe to database maintenance lifecycle events as early as possible
   // (so the completion toast is shown even if ToastContainer mounts later).
@@ -167,6 +169,16 @@
         }).then((unlisten) => {
           stopMigrationEvents = unlisten;
         });
+
+        listen("app:second-instance-focused", (event) => {
+          const message =
+            typeof event.payload === "string" && event.payload.trim()
+              ? event.payload.trim()
+              : "Embroidery Catalogue is already open. Only one instance can run at a time.";
+          addToast(message, "info", false, 4500);
+        }).then((unlisten) => {
+          stopSingleInstanceEvents = unlisten;
+        });
       });
     }
   });
@@ -175,6 +187,7 @@
     stopContextMenu();
     stopDbMaintenanceEvents();
     stopMigrationEvents();
+    stopSingleInstanceEvents();
     stopTheme();
   });
 

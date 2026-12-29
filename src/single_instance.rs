@@ -20,7 +20,7 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 const FOCUS_CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
 const FOCUS_IO_TIMEOUT: Duration = Duration::from_millis(500);
@@ -88,7 +88,14 @@ impl Drop for SingleInstanceGuard {
     }
 }
 
-/// Bring the running main application window to the foreground.
+/// Event name emitted to the frontend when a second launch focuses the running window.
+pub const SECOND_INSTANCE_FOCUSED_EVENT: &str = "app:second-instance-focused";
+
+/// User-facing message emitted when a duplicate launch is redirected to this window.
+pub const SECOND_INSTANCE_MESSAGE: &str =
+    "Embroidery Catalogue is already open. Only one instance can run at a time.";
+
+/// Bring the running main application window to the foreground and notify the UI.
 fn focus_main_window(app_handle: &AppHandle) {
     if let Some(window) = app_handle
         .get_webview_window("main")
@@ -98,6 +105,7 @@ fn focus_main_window(app_handle: &AppHandle) {
         let _ = window.show();
         let _ = window.set_focus();
     }
+    let _ = app_handle.emit(SECOND_INSTANCE_FOCUSED_EVENT, SECOND_INSTANCE_MESSAGE);
 }
 
 /// Spawn a lightweight background thread accepting loopback focus signals.
