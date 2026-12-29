@@ -627,6 +627,24 @@ async fn create_tag_empty_description_errors() {
 }
 
 #[tokio::test]
+async fn create_tag_with_comma_or_semicolon_errors() {
+    let pool = setup().await;
+    for bad in ["Landscapes, Travel & Weather", "Landscapes; Travel"] {
+        let err = create_tag_with_pool(
+            &pool,
+            CreateTagRequest {
+                description: bad.to_string(),
+                tag_group: "image".to_string(),
+            },
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(err, AppError::InvalidInput { .. }));
+        assert!(err.to_string().contains("commas (,) or semicolons (;)"));
+    }
+}
+
+#[tokio::test]
 async fn create_tag_invalid_group_errors() {
     let pool = setup().await;
     let err = create_tag_with_pool(
@@ -753,6 +771,33 @@ async fn update_tag_system_tag_rejected() {
     .await
     .unwrap_err();
     assert!(matches!(err, AppError::InvalidInput { .. }));
+}
+
+#[tokio::test]
+async fn update_tag_with_comma_or_semicolon_errors() {
+    let pool = setup().await;
+    let created = create_tag_with_pool(
+        &pool,
+        CreateTagRequest {
+            description: "Custom Scenery".to_string(),
+            tag_group: "image".to_string(),
+        },
+    )
+    .await
+    .unwrap();
+    for bad in ["Landscapes, Travel & Weather", "Landscapes; Travel"] {
+        let err = update_tag_with_pool(
+            &pool,
+            UpdateTagRequest {
+                tag_id: created.id,
+                description: bad.to_string(),
+            },
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(err, AppError::InvalidInput { .. }));
+        assert!(err.to_string().contains("commas (,) or semicolons (;)"));
+    }
 }
 
 #[tokio::test]

@@ -487,6 +487,24 @@ describe("TagSelectionModal", () => {
         ).toBeInTheDocument();
       });
     });
+
+    it("blocks creating a tag containing a comma or semicolon and displays an inline error", async () => {
+      renderModal({ designId: 5, allTags: sampleTags, open: true });
+      const input = screen.getByPlaceholderText("🔍 Search or create tag...");
+
+      for (const bad of ["Landscapes, Travel", "Landscapes; Travel"]) {
+        await fireEvent.input(input, { target: { value: bad } });
+        const createBtn = await screen.findByRole("button", {
+          name: new RegExp(`Create "${bad}"`),
+        });
+        await fireEvent.click(createBtn);
+
+        expect(mockedCreateTag).not.toHaveBeenCalled();
+        expect(
+          screen.getByText(/Tag names cannot contain commas \(,\) or semicolons \(;\)/)
+        ).toBeInTheDocument();
+      }
+    });
   });
 
   describe("session store integration", () => {

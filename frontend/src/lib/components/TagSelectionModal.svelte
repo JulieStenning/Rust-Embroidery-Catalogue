@@ -3,7 +3,7 @@
 
 <script>
   import { createTag, setDesignTags } from "../api/commandAdapter";
-  import { splitTagsByGroup } from "../utils/tagHelpers.js";
+  import { splitTagsByGroup, validateTagDescription } from "../utils/tagHelpers.js";
   import { designSessionStore } from "../stores/designSessionStore.js";
   import { draggableModal } from "../utils/modalDrag";
 
@@ -142,6 +142,11 @@
 
   async function handleCreateTag() {
     if (!queryTrimmed || modalSaving) return;
+    const validationError = validateTagDescription(queryTrimmed);
+    if (validationError) {
+      createError = validationError;
+      return;
+    }
     modalSaving = true;
     createError = "";
 

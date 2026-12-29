@@ -410,6 +410,53 @@ describe("TagsView", () => {
     expect(adapterMocks.createTag).not.toHaveBeenCalled();
   });
 
+  it("blocks creating a tag containing a comma or semicolon and shows an error toast", async () => {
+    render(TagsView);
+
+    await screen.findByRole("heading", { name: "Manage Tags" });
+
+    const descInput = screen.getByPlaceholderText("e.g. Animals, Cross stitch...");
+    for (const bad of ["Landscapes, Travel & Weather", "Landscapes; Travel"]) {
+      toastMock.addToast.mockClear();
+      await fireEvent.input(descInput, { target: { value: bad } });
+      await fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+      expect(adapterMocks.createTag).not.toHaveBeenCalled();
+      expect(toastMock.addToast).toHaveBeenCalledWith(
+        expect.stringContaining("commas (,) or semicolons (;)"),
+        "error"
+      );
+    }
+  });
+
+  it("blocks renaming a tag to contain a comma or semicolon and keeps edit mode open", async () => {
+    adapterMocks.listTags.mockResolvedValue(
+      listResponse([{ id: 5, description: "Landscapes and Travel", tag_group: "image", design_count: 0 }])
+    );
+
+    render(TagsView);
+
+    await waitFor(() => {
+      expect(screen.getByText("Landscapes and Travel")).toBeInTheDocument();
+    });
+
+    await fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+    const input = screen.getByDisplayValue("Landscapes and Travel");
+
+    for (const bad of ["Landscapes, Travel & Weather", "Landscapes; Travel"]) {
+      toastMock.addToast.mockClear();
+      await fireEvent.input(input, { target: { value: bad } });
+      await fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(adapterMocks.updateTag).not.toHaveBeenCalled();
+      expect(toastMock.addToast).toHaveBeenCalledWith(
+        expect.stringContaining("commas (,) or semicolons (;)"),
+        "error"
+      );
+      expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    }
+  });
+
   it("shows an error toast when createTag fails to persist", async () => {
     adapterMocks.createTag.mockResolvedValue({ persisted: false, error: "boom" });
 

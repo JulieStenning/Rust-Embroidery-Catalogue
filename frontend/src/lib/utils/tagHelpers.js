@@ -18,3 +18,21 @@ export function splitTagsByGroup(tags) {
     }),
   };
 }
+
+/**
+ * Validate a tag description before creating or renaming a tag.
+ * Returns a user-facing error message if invalid, or null if valid.
+ *
+ * @param {string} value
+ * @returns {string | null}
+ */
+export function validateTagDescription(value) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) {
+    return "Enter a tag name.";
+  }
+  if (trimmed.includes(",") || trimmed.includes(";")) {
+    return "Tag names cannot contain commas (,) or semicolons (;) because auto-tagging uses them to separate tags. Use '&' or 'and' instead.";
+  }
+  return null;
+}

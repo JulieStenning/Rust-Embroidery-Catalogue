@@ -100,6 +100,17 @@ pub fn validate_non_empty(value: &str, label: &str) -> Result<String, AppError> 
     Ok(trimmed.to_string())
 }
 
+pub fn validate_tag_description(value: &str) -> Result<String, AppError> {
+    let description = validate_non_empty(value, "Tag description")?;
+    if description.contains(',') || description.contains(';') {
+        return Err(AppError::invalid_input(
+            "Tag names cannot contain commas (,) or semicolons (;) because auto-tagging uses them to separate tags. Use '&' or 'and' instead."
+                .to_string(),
+        ));
+    }
+    Ok(description)
+}
+
 pub fn validate_positive(value: f64, label: &str) -> Result<f64, AppError> {
     if !value.is_finite() || value <= 0.0 {
         return Err(AppError::invalid_input(format!(
@@ -394,7 +405,7 @@ pub async fn create_tag_with_pool(
     pool: &SqlitePool,
     request: CreateTagRequest,
 ) -> Result<AdminTag, AppError> {
-    let description = validate_non_empty(&request.description, "Tag description")?;
+    let description = validate_tag_description(&request.description)?;
     let tag_group = validate_tag_group(&request.tag_group)?;
 
     let existing = sqlx::query_scalar::<_, i64>(
@@ -451,7 +462,7 @@ pub async fn update_tag_with_pool(
     pool: &SqlitePool,
     request: UpdateTagRequest,
 ) -> Result<AdminTag, AppError> {
-    let description = validate_non_empty(&request.description, "Tag description")?;
+    let description = validate_tag_description(&request.description)?;
 
     ensure_tag_not_system(pool, request.tag_id).await?;
 

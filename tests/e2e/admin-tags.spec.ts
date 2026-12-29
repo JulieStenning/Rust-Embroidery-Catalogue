@@ -612,4 +612,77 @@ test.describe("manage tags", () => {
       page.getByRole("heading", { name: "Manage Tags" }),
     ).toBeVisible();
   });
+
+  test("rejects commas and semicolons when creating or renaming a tag", async ({
+    page,
+  }) => {
+    await gotoRoute(page, "#/admin/data/tags");
+    await expect(
+      page.getByRole("heading", { name: "Manage Tags" }),
+    ).toBeVisible();
+
+    const addInput = page.locator("#admin-tag-description");
+    const addButton = page
+      .locator("form")
+      .getByRole("button", { name: "Add", exact: true });
+
+    const delimiterToast = page.getByText(
+      /Tag names cannot contain commas \(,\) or semicolons \(;\)/,
+    );
+
+    // Reject comma on create
+    await addInput.fill("Landscapes, Travel & Weather");
+    await addButton.click();
+    await expect(delimiterToast).toHaveCount(1);
+
+    // Reject semicolon on create
+    await addInput.fill("Landscapes; Travel");
+    await addButton.click();
+    await expect(delimiterToast).toHaveCount(2);
+
+    // Create a valid tag, then verify comma and semicolon are rejected on rename
+    const validName = `Delimiter Guard Tag ${Date.now()}`;
+    await addInput.fill(validName);
+    await addButton.click();
+    await expect(page.getByText("Tag added.")).toBeVisible();
+
+    const imageSection = page
+      .locator("details")
+      .filter({ hasText: "Image Tags" });
+    const row = imageSection.locator("tr", {
+      has: page.getByRole("cell", { name: validName, exact: true }),
+    });
+    await expect(row).toBeVisible();
+
+    await row.getByRole("button", { name: "Edit", exact: true }).click();
+    const editingRow = imageSection.locator("tr", {
+      has: page.locator("input.admin-input"),
+    });
+    const editInput = editingRow.locator("input.admin-input");
+
+    await editInput.fill("Landscapes, Travel");
+    await editingRow.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(delimiterToast.last()).toBeVisible();
+    await expect(editInput).toBeVisible();
+
+    await editInput.fill("Landscapes; Travel");
+    await editingRow.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(delimiterToast.last()).toBeVisible();
+    await expect(editInput).toBeVisible();
+
+    // Cancel edit and clean up the temporary tag
+    await editingRow
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+    const rowAfterCancel = imageSection.locator("tr", {
+      has: page.getByRole("cell", { name: validName, exact: true }),
+    });
+    await rowAfterCancel
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+    await rowAfterCancel
+      .getByRole("button", { name: "Confirm delete", exact: true })
+      .click();
+    await expect(page.getByText("Tag deleted.")).toBeVisible();
+  });
 });

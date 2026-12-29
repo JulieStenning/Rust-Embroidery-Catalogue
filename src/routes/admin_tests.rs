@@ -579,6 +579,27 @@ async fn create_tag_empty_description() {
 }
 
 #[tokio::test]
+async fn create_tag_rejects_commas_and_semicolons() {
+    let pool = test_pool().await;
+
+    for bad in ["Landscapes, Travel", "Landscapes; Travel"] {
+        let result = create_tag_with_pool(
+            &pool,
+            CreateTagRequest {
+                description: bad.to_string(),
+                tag_group: "image".to_string(),
+            },
+        )
+        .await;
+
+        assert!(result.is_err());
+        assert!(result
+            .expect_err("expected delimiter error")
+            .contains("commas (,) or semicolons (;)"));
+    }
+}
+
+#[tokio::test]
 async fn create_tag_invalid_group() {
     let pool = test_pool().await;
 
@@ -1598,6 +1619,37 @@ async fn update_tag_empty_description() {
     assert!(result
         .expect_err("expected empty description error")
         .contains("Tag description is required"));
+}
+
+#[tokio::test]
+async fn update_tag_rejects_commas_and_semicolons() {
+    let pool = test_pool().await;
+
+    let created = create_tag_with_pool(
+        &pool,
+        CreateTagRequest {
+            description: "Valid".to_string(),
+            tag_group: "image".to_string(),
+        },
+    )
+    .await
+    .expect("expected tag to be created");
+
+    for bad in ["Landscapes, Travel", "Landscapes; Travel"] {
+        let result = update_tag_with_pool(
+            &pool,
+            UpdateTagRequest {
+                tag_id: created.id,
+                description: bad.to_string(),
+            },
+        )
+        .await;
+
+        assert!(result.is_err());
+        assert!(result
+            .expect_err("expected delimiter error")
+            .contains("commas (,) or semicolons (;)"));
+    }
 }
 
 #[tokio::test]

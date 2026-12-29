@@ -4,7 +4,7 @@
 <script>
   import { onMount, tick } from "svelte";
   import { listTags, createTag } from "../api/commandAdapter";
-  import { splitTagsByGroup } from "../utils/tagHelpers.js";
+  import { splitTagsByGroup, validateTagDescription } from "../utils/tagHelpers.js";
   import { addToast } from "../stores/toastStore.js";
   import { beginBusy, endBusy, busyState } from "../stores/busyStore.js";
   import { browseSessionStore } from "../stores/browseSessionStore.js";
@@ -91,6 +91,11 @@
     if (addingTag || busyActive) return;
     const desc = newTagDescription.trim();
     if (!desc) return;
+    const validationError = validateTagDescription(desc);
+    if (validationError) {
+      addToast(validationError, "error");
+      return;
+    }
 
     addingTag = true;
     beginBusy(`Adding tag '${desc}'`);

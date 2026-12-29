@@ -3,6 +3,7 @@
 
 <script>
   import { deleteTag as removeTag, updateTag } from "../api/commandAdapter";
+  import { validateTagDescription } from "../utils/tagHelpers.js";
   import { addToast } from "../stores/toastStore.js";
   import { tagChangeStore } from "../stores/tagChangeStore.js";
   import { beginBusy, endBusy } from "../stores/busyStore.js";
@@ -68,8 +69,9 @@
     }
     const id = Number(tag?.id);
     const description = editingTagDescription.trim();
-    if (!description) {
-      addToast("Enter a tag name.", "error");
+    const validationError = validateTagDescription(description);
+    if (validationError) {
+      addToast(validationError, "error");
       return;
     }
 
