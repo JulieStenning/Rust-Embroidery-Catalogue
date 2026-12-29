@@ -6,6 +6,7 @@
   import { splitTagsByGroup, validateTagDescription } from "../utils/tagHelpers.js";
   import { designSessionStore } from "../stores/designSessionStore.js";
   import { draggableModal } from "../utils/modalDrag";
+  import { resizableModal, TAG_CHOOSER_SIZE_STORAGE_KEY } from "../utils/modalResize";
 
   /**
    * @typedef {Object} TagOption
@@ -241,7 +242,12 @@
       onclick={handleOverlayClick}
     ></button>
 
-    <div use:draggableModal class="tag-chooser-dialog" data-testid="tag-selection-modal-dialog">
+    <div
+      use:draggableModal
+      use:resizableModal={{ storageKey: TAG_CHOOSER_SIZE_STORAGE_KEY }}
+      class="tag-chooser-dialog"
+      data-testid="tag-selection-modal-dialog"
+    >
       <!-- Header with search -->
       <div
         class="tag-chooser-header"
@@ -397,6 +403,36 @@
           {modalSaving ? "Saving..." : "Done"}
         </button>
       </div>
+      <div
+        class="tag-chooser-resize-edge tag-chooser-resize-edge-e"
+        data-modal-resize-handle
+        data-modal-resize-edge="e"
+        data-testid="tag-selection-modal-resize-e"
+        title="Drag to resize width; double-click to reset size"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="tag-chooser-resize-edge tag-chooser-resize-edge-w"
+        data-modal-resize-handle
+        data-modal-resize-edge="w"
+        title="Drag to resize width; double-click to reset size"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="tag-chooser-resize-edge tag-chooser-resize-edge-s"
+        data-modal-resize-handle
+        data-modal-resize-edge="s"
+        title="Drag to resize height; double-click to reset size"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="tag-chooser-resize-handle"
+        data-modal-resize-handle
+        data-modal-resize-edge="se"
+        data-testid="tag-selection-modal-resize-handle"
+        title="Drag to resize; double-click to reset size"
+        aria-hidden="true"
+      ></div>
     </div>
   </div>
 {/if}

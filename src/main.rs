@@ -40,6 +40,7 @@ pub mod services;
 pub mod settings;
 pub mod state;
 pub mod utils;
+pub mod window_state;
 
 pub use state::*;
 
@@ -370,7 +371,16 @@ fn main() {
 
     let app = tauri::Builder::default()
         .manage(app_state)
+        .manage(window_state::WindowStateTracker::default())
         .setup(move |app| {
+            if let Some(main_window) = app
+                .get_webview_window("main")
+                .or_else(|| app.webview_windows().into_values().next())
+            {
+                let state = app.state::<AppState>();
+                let tracker = app.state::<window_state::WindowStateTracker>();
+                window_state::restore_window_state(&main_window, &state.paths, &tracker);
+            }
             routes::bulk_import::initialize_bulk_import_app_handle(app.handle().clone());
             routes::batch_operations::initialize_backfill_app_handle(app.handle().clone());
 
@@ -701,8 +711,16 @@ fn main() {
             routes::restore::request_stop_restore,
             routes::restore::request_cancel_unmatched_scan,
         ])
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                if let (Some(webview), Some(tracker)) = (
+                    window.app_handle().get_webview_window(window.label()),
+                    window.try_state::<window_state::WindowStateTracker>(),
+                ) {
+                    tracker.record_from_window(&webview);
+                }
+            }
+            tauri::WindowEvent::CloseRequested { api, .. } => {
                 if let Some(state) = window.try_state::<AppState>() {
                     if state.is_critical_operation_active() {
                         api.prevent_close();
@@ -713,9 +731,17 @@ fn main() {
                             "app:critical-operation-warning",
                             "Cannot close application while database compaction, storage migration, or restore is in progress.",
                         );
+                        return;
+                    }
+                    if let (Some(webview), Some(tracker)) = (
+                        window.app_handle().get_webview_window(window.label()),
+                        window.try_state::<window_state::WindowStateTracker>(),
+                    ) {
+                        window_state::persist_window_state(&webview, &state.paths, &tracker);
                     }
                 }
             }
+            _ => {}
         })
         // tauri::generate_context!() reads tauri.conf.json from the project root
         .build(tauri::generate_context!())

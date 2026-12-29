@@ -102,8 +102,10 @@
           groups at once, select a batch (use <strong>Ctrl+click</strong> on any card to toggle
           selection, or <strong>Shift+click</strong> to select a range), and use
           <strong>Choose tags...</strong> to verify tags in bulk. Your page-size choice is remembered
-          automatically, ticked selections stay selected if you open a design's details and return, and
-          you can drag the tag window by its title bar to inspect thumbnails underneath.
+          automatically, ticked selections stay selected if you open a design's details and return, you
+          can drag the tag window by its title bar to inspect thumbnails underneath, and you can drag
+          its edges or bottom-right corner to resize it (your preferred size is remembered; double-click
+          any resize edge or corner to reset).
         </li>
       </ul>
       <div

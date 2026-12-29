@@ -1613,6 +1613,69 @@ test.describe("batch mutations", () => {
     await expect(modalCard).toBeHidden();
   });
 
+  test("the Choose tags modal can be resized, remembers its size, and resets on double-click", async ({
+    page,
+  }) => {
+    await openBrowse(page);
+    await page.evaluate(() => {
+      window.localStorage.removeItem("embroidery_catalogue_tag_chooser_size");
+    });
+
+    await page.locator(".browse-design-checkbox").first().check();
+    await page.getByRole("button", { name: "Choose tags" }).click();
+
+    const modalCard = page.getByTestId("bulk-tag-modal-dialog");
+    const rightEdge = page.getByTestId("bulk-tag-modal-resize-e");
+    const resizeHandle = page.getByTestId("bulk-tag-modal-resize-handle");
+    await expect(modalCard).toBeVisible();
+    await expect(rightEdge).toBeVisible();
+    await expect(resizeHandle).toBeVisible();
+
+    const before = await modalCard.boundingBox();
+    const edgeBox = await rightEdge.boundingBox();
+    expect(before).not.toBeNull();
+    expect(edgeBox).not.toBeNull();
+
+    // Drag the right edge outward to widen the modal.
+    const startX = edgeBox!.x + edgeBox!.width / 2;
+    const startY = edgeBox!.y + edgeBox!.height / 2;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX + 100, startY, { steps: 5 });
+    await page.mouse.up();
+
+    const afterResize = await modalCard.boundingBox();
+    expect(afterResize).not.toBeNull();
+    expect(afterResize!.width).toBeGreaterThan(before!.width + 150);
+
+    // Close and reopen: saved size should be restored.
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Cancel" })
+      .click();
+    await expect(modalCard).toBeHidden();
+
+    await page.getByRole("button", { name: "Choose tags" }).click();
+    await expect(modalCard).toBeVisible();
+    const reopened = await modalCard.boundingBox();
+    expect(reopened).not.toBeNull();
+    expect(Math.abs(reopened!.width - afterResize!.width)).toBeLessThanOrEqual(
+      4,
+    );
+
+    // Double-clicking the resize handle resets to the default width.
+    await resizeHandle.dblclick();
+    const afterReset = await modalCard.boundingBox();
+    expect(afterReset).not.toBeNull();
+    expect(Math.abs(afterReset!.width - before!.width)).toBeLessThanOrEqual(4);
+
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Cancel" })
+      .click();
+    await expect(modalCard).toBeHidden();
+  });
+
   test("Verify tags marks the selection verified", async ({ page }) => {
     await openBrowse(page);
     await search(page, "to be verified");

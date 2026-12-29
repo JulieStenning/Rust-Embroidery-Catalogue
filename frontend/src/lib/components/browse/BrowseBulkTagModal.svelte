@@ -4,6 +4,7 @@
 <script lang="ts">
   import { portalToBody } from "../../utils/portal.js";
   import { draggableModal } from "../../utils/modalDrag";
+  import { resizableModal, TAG_CHOOSER_SIZE_STORAGE_KEY } from "../../utils/modalResize";
 
   export interface BulkTagOption {
     id: number | string;
@@ -74,7 +75,12 @@
       onclick={() => onClose()}
       disabled={applying}
     ></button>
-    <div use:draggableModal class="tag-chooser-dialog" data-testid="bulk-tag-modal-dialog">
+    <div
+      use:draggableModal
+      use:resizableModal={{ storageKey: TAG_CHOOSER_SIZE_STORAGE_KEY }}
+      class="tag-chooser-dialog"
+      data-testid="bulk-tag-modal-dialog"
+    >
       <div
         class="tag-chooser-header tag-chooser-drag-handle"
         data-modal-drag-handle
@@ -224,6 +230,36 @@
           {applying ? "Applying tags..." : "Apply tags"}
         </button>
       </div>
+      <div
+        class="tag-chooser-resize-edge tag-chooser-resize-edge-e"
+        data-modal-resize-handle
+        data-modal-resize-edge="e"
+        data-testid="bulk-tag-modal-resize-e"
+        title="Drag to resize width; double-click to reset size"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="tag-chooser-resize-edge tag-chooser-resize-edge-w"
+        data-modal-resize-handle
+        data-modal-resize-edge="w"
+        title="Drag to resize width; double-click to reset size"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="tag-chooser-resize-edge tag-chooser-resize-edge-s"
+        data-modal-resize-handle
+        data-modal-resize-edge="s"
+        title="Drag to resize height; double-click to reset size"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="tag-chooser-resize-handle"
+        data-modal-resize-handle
+        data-modal-resize-edge="se"
+        data-testid="bulk-tag-modal-resize-handle"
+        title="Drag to resize; double-click to reset size"
+        aria-hidden="true"
+      ></div>
     </div>
   </div>
 {/if}

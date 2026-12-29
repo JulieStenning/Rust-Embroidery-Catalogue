@@ -2325,7 +2325,8 @@ body:has(.browse-design-checkbox:checked) .browse-bulk-bar {
   position: relative;
   display: flex;
   flex-direction: column;
-  max-height: 88vh;
+  max-height: 92vh;
+  max-width: calc(100vw - 2rem);
   z-index: 1;
   width: min(40rem, calc(100vw - 2rem));
   background: var(--surface-card) !important;
@@ -2344,6 +2345,72 @@ body:has(.browse-design-checkbox:checked) .browse-bulk-bar {
 .tag-chooser-dialog.is-dragging {
   cursor: grabbing;
   box-shadow: 0 28px 64px rgba(15, 23, 42, 0.42);
+}
+
+.tag-chooser-dialog.is-resizing {
+  user-select: none;
+}
+
+.tag-chooser-resize-edge {
+  position: absolute;
+  touch-action: none;
+  user-select: none;
+  z-index: 3;
+}
+
+.tag-chooser-resize-edge-e {
+  top: 0;
+  right: 0;
+  bottom: 1.25rem;
+  width: 7px;
+  cursor: ew-resize;
+}
+
+.tag-chooser-resize-edge-w {
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: ew-resize;
+}
+
+.tag-chooser-resize-edge-s {
+  left: 7px;
+  right: 1.25rem;
+  bottom: 0;
+  height: 7px;
+  cursor: ns-resize;
+}
+
+.tag-chooser-resize-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1.35rem;
+  height: 1.35rem;
+  cursor: nwse-resize;
+  touch-action: none;
+  user-select: none;
+  z-index: 4;
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    var(--text-muted) 45%,
+    var(--text-muted) 53%,
+    transparent 53%,
+    transparent 68%,
+    var(--text-muted) 68%,
+    var(--text-muted) 76%,
+    transparent 76%
+  );
+  opacity: 0.65;
+  border-bottom-right-radius: 0.55rem;
+  transition: opacity 0.15s ease;
+}
+
+.tag-chooser-resize-handle:hover,
+.tag-chooser-dialog.is-resizing .tag-chooser-resize-handle {
+  opacity: 1;
 }
 
 .tag-chooser-drag-handle {
@@ -2370,7 +2437,7 @@ body:has(.browse-design-checkbox:checked) .browse-bulk-bar {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.95rem 1.1rem;
+  padding: 0.8rem 1rem;
   background: var(--surface-card) !important;
   border-bottom: 1px solid var(--border-default);
 }
@@ -2379,8 +2446,10 @@ body:has(.browse-design-checkbox:checked) .browse-bulk-bar {
   overflow-y: auto;
   flex: 1;
   min-height: 0;
-  padding: 0.95rem 1.1rem;
+  padding: 0.75rem 1rem;
+  margin-right: 6px;
   background: var(--surface-card-subtle) !important;
+  container-type: inline-size;
 }
 
 .tag-chooser-footer {
@@ -2388,7 +2457,7 @@ body:has(.browse-design-checkbox:checked) .browse-bulk-bar {
   align-items: center;
   gap: 0.75rem;
   justify-content: flex-end;
-  padding: 0.8rem 1.1rem;
+  padding: 0.7rem 1.5rem 0.7rem 1rem;
   background: var(--surface-card) !important;
   border-top: 1px solid var(--border-default);
 }
@@ -2396,18 +2465,18 @@ body:has(.browse-design-checkbox:checked) .browse-bulk-bar {
 .tag-chooser-sections {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.55rem;
 }
 
 .tag-chooser-section {
   background: var(--surface-card) !important;
   border: 1px solid var(--border-default);
   border-radius: 0.45rem;
-  padding: 0.7rem;
+  padding: 0.55rem 0.65rem;
 }
 
 .tag-chooser-section-title {
-  margin: 0 0 0.5rem 0;
+  margin: 0 0 0.35rem 0;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -2428,19 +2497,19 @@ body:has(.browse-design-checkbox:checked) .browse-bulk-bar {
 .tag-chooser-grid {
   display: block;
   column-count: 3;
-  column-gap: 0.75rem;
+  column-gap: 0.65rem;
 }
 
 .tag-chooser-option {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  font-size: 0.9rem;
-  line-height: 1.3;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+  line-height: 1.25;
   color: var(--text-primary);
   min-width: 0;
   width: 100%;
-  margin: 0 0 0.5rem 0;
+  margin: 0 0 0.32rem 0;
   break-inside: avoid;
   page-break-inside: avoid;
 }
@@ -2450,7 +2519,7 @@ body:has(.browse-design-checkbox:checked) .browse-bulk-bar {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 
 .tag-chooser-header-options .tag-chooser-option {
@@ -2459,15 +2528,33 @@ body:has(.browse-design-checkbox:checked) .browse-bulk-bar {
   cursor: pointer;
 }
 
-@media (max-width: 980px) {
+@container (max-width: 32rem) {
   .tag-chooser-grid {
     column-count: 2;
   }
 }
 
-@media (max-width: 640px) {
+@container (max-width: 21rem) {
   .tag-chooser-grid {
     column-count: 1;
+  }
+}
+
+@container (min-width: 46rem) {
+  .tag-chooser-grid {
+    column-count: 4;
+  }
+}
+
+@container (min-width: 62rem) {
+  .tag-chooser-grid {
+    column-count: 5;
+  }
+}
+
+@container (min-width: 76rem) {
+  .tag-chooser-grid {
+    column-count: 6;
   }
 }
 

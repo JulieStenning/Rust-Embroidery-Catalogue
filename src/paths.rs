@@ -515,6 +515,7 @@ pub fn resolve_design_filepath(stored: &str, library_root: &Path) -> PathBuf {
 /// single path to the user's chosen data root, so large design collections can
 /// live on another drive without filling the system drive.
 const BOOTSTRAP_CONFIG_FILENAME: &str = "config.json";
+const WINDOW_STATE_FILENAME: &str = "window_state.json";
 
 /// Runtime bootstrap configuration for Installed mode.
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -531,6 +532,22 @@ pub fn bootstrap_config_path() -> PathBuf {
     app_data_base_dir()
         .join("EmbroideryCatalogue")
         .join(BOOTSTRAP_CONFIG_FILENAME)
+}
+
+/// Path for the per-machine window geometry file (`window_state.json`).
+///
+/// - Installed mode: stored alongside `config.json` in the platform app-data
+///   directory so monitor-specific coordinates never travel inside catalogue
+///   backups and survive catalogue relocation.
+/// - Dev mode: stored under `paths.data_root` so development and Playwright E2E
+///   runs stay isolated from the installed application.
+pub fn window_state_path(paths: &AppPaths) -> PathBuf {
+    match paths.mode {
+        ExecutionMode::Installed => app_data_base_dir()
+            .join("EmbroideryCatalogue")
+            .join(WINDOW_STATE_FILENAME),
+        ExecutionMode::Dev => paths.data_root.join(WINDOW_STATE_FILENAME),
+    }
 }
 
 /// The base platform app-data directory (`%APPDATA%` on Windows, etc.).

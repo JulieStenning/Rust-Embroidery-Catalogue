@@ -24,7 +24,7 @@ Click any design card in [Browse](#/browse) to open its detail page. Here you ca
 ## Edit and verify tags
 
 1. In the **Tags** card, click **Choose tags…**.
-2. Drag the tag window by its title bar if you want to move it aside and inspect the design preview underneath (double-click the title bar to re-centre it).
+2. Drag the tag window by its title bar if you want to move it aside and inspect the design preview underneath (double-click the title bar to re-centre it), or drag its edges or bottom-right corner to resize it (your preferred size is remembered; double-click any resize edge or corner to reset).
 3. Tick or untick checkboxes to change **Image tags** and **Stitching tags**, or type in the search box to filter or create a new tag.
 4. Click **Done**.
 
