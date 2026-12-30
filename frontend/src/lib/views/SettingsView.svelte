@@ -19,6 +19,7 @@
   } from "../api/commandAdapter";
   import { runDatabaseBackup } from "../api/backupAdapter";
   import ConfirmCompactDatabaseModal from "../components/ConfirmCompactDatabaseModal.svelte";
+  import PageTipsSetting from "../components/PageTipsSetting.svelte";
   import { addToast } from "../stores/toastStore.js";
   import { busyState, beginBusy, endBusy } from "../stores/busyStore.js";
   import { themeStore, setTheme } from "../stores/themeStore";
@@ -816,6 +817,9 @@
             </label>
           </div>
         </div>
+
+        <!-- 1b. Page Tips -->
+        <PageTipsSetting />
 
         <!-- 2. Google Gemini & AI Tagging -->
         <div

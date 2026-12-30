@@ -503,6 +503,7 @@ describe("HelpView", () => {
       expect(settingsLink).toHaveAttribute("href", "#/admin/system/settings");
 
       expect(section.getByText("Appearance:")).toBeInTheDocument();
+      expect(section.getByText("Page Tips:")).toBeInTheDocument();
       expect(section.getByText("Google Gemini & AI Tagging:")).toBeInTheDocument();
       expect(section.getByText("Database Maintenance:")).toBeInTheDocument();
       expect(section.getByText("Catalogue Storage:")).toBeInTheDocument();

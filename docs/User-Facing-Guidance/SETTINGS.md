@@ -2,7 +2,7 @@
 
 Use [Admin → Settings](#/admin/system/settings) to change how the app looks, set up AI tagging, look after your database, and choose which files are imported.
 
-Most changes need **Save settings** at the top of the page. The theme, moving your catalogue, and compacting the database take effect straight away.
+Most changes need **Save settings** at the top of the page. The theme, page tips, moving your catalogue, and compacting the database take effect straight away.
 
 ---
 
@@ -11,6 +11,18 @@ Most changes need **Save settings** at the top of the page. The theme, moving yo
 1. Under **Appearance**, choose **System Default**, **Light** or **Dark**.
 
 **System Default** follows your Windows light or dark mode.
+
+---
+
+## Show, hide, or reset page tips
+
+Pages can display a short tip banner at the top. You can dismiss individual tips, hide tips for a single page, or hide them across the whole app.
+
+1. Open [Admin → Settings](#/admin/system/settings).
+2. Under **Page Tips**, tick or untick **Show page tips across the app**.
+3. Click **Reset all tips** to restore any individual or page tips you previously dismissed.
+
+To re-open tips on a single page without resetting the whole app, click the **Page tips** button at the top of that page.
 
 ---
 

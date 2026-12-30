@@ -14,14 +14,11 @@
   import DesignPrintView from "./views/DesignPrintView.svelte";
   import ImportView from "./views/ImportView.svelte";
   import BrowseView from "./views/BrowseView.svelte";
+  import PageTipBanner from "./components/PageTipBanner.svelte";
   import { busyState } from "./stores/busyStore.js";
   import { browseSessionStore } from "./stores/browseSessionStore.js";
   import { addToast } from "./stores/toastStore.js";
-  import {
-    openReadOnlyWindow,
-    getReadOnlyWindowCount,
-    focusMainWindow,
-  } from "./api/windowAdapter";
+  import { openReadOnlyWindow, getReadOnlyWindowCount, focusMainWindow } from "./api/windowAdapter";
   import { isReadOnlyWindow, isRouteAllowedInReadOnly } from "./utils/windowMode";
   import {
     normalizeHash,
@@ -374,6 +371,7 @@
       >
     </div>
   {/if}
+  <PageTipBanner {currentRoute} readOnly={readOnlyWindow} {busyActive} />
   {#if currentUiKind === "browse"}
     <BrowseView {navigateTo} bind:browseNeedsRefresh readOnly={readOnlyWindow} />
   {:else if currentUiKind === "reference-data"}

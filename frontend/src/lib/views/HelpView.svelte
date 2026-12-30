@@ -545,6 +545,10 @@
           <strong>Appearance:</strong> Switch between System Default, Light, and Dark themes instantly.
         </li>
         <li>
+          <strong>Page Tips:</strong> Show or hide contextual page tips across the app, or click
+          <em>Reset all tips</em> to restore dismissed tips.
+        </li>
+        <li>
           <strong>Google Gemini &amp; AI Tagging:</strong> Store API keys, select models, and tune worker
           concurrency.
         </li>
