@@ -24,10 +24,7 @@
   }
 </script>
 
-<div
-  class="border-b border-[var(--border-default)] pb-6 space-y-3"
-  data-testid="settings-page-tips-section"
->
+<div class="space-y-3" data-testid="settings-page-tips-section">
   <div>
     <h2 class="text-sm font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-1.5">
       <span>💡</span>

@@ -1323,6 +1323,34 @@ describe("SettingsView.svelte", () => {
     expect(screen.getByTestId("settings-dirty-hint")).toBeInTheDocument();
   });
 
+  describe("Grouped cards and Save header layout", () => {
+    it("groups Interface Preferences, Configuration (with sticky Save header), and Catalogue Storage cards in order", async () => {
+      renderView();
+      await waitForSettingsLoaded();
+
+      const interfaceCard = screen.getByTestId("settings-interface-card");
+      const configCard = screen.getByTestId("settings-configuration-card");
+      const storageCard = screen.getByTestId("settings-storage-card");
+
+      expect(interfaceCard).toBeInTheDocument();
+      expect(configCard).toBeInTheDocument();
+      expect(storageCard).toBeInTheDocument();
+
+      // Card order: Interface Preferences -> Configuration -> Catalogue Storage
+      expect(
+        interfaceCard.compareDocumentPosition(configCard) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      expect(
+        configCard.compareDocumentPosition(storageCard) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+
+      // Save settings header is sticky inside the Configuration card
+      const header = screen.getByTestId("settings-header");
+      expect(configCard.contains(header)).toBe(true);
+      expect(header.className).toContain("sticky");
+    });
+  });
+
   describe("Product Licence navigation", () => {
     it("renders a link to About & Licence Registration in the footer", async () => {
       renderView();

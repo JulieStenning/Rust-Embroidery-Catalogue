@@ -2,7 +2,7 @@
 
 Use [Admin → Settings](#/admin/system/settings) to change how the app looks, set up AI tagging, look after your database, and choose which files are imported.
 
-Most changes need **Save settings** at the top of the page. The theme, page tips, moving your catalogue, and compacting the database take effect straight away.
+Changes in **Interface Preferences** and **Catalogue Storage & Diagnostics** take effect straight away. Changes in **Configuration** are saved when you click **Save settings**.
 
 ---
 

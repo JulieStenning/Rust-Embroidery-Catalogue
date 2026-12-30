@@ -707,53 +707,37 @@
       </div>
     {/if}
 
-    <form
-      class="settings-card settings-form bg-[var(--surface-card)] border border-[var(--border-default)] rounded shadow"
-      onsubmit={saveSettingsFromBackend}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <h1 class="ui-page-title text-xl font-bold text-[var(--text-primary)]">
+          Application Settings
+        </h1>
+        <a
+          href="#/about/document/settings-guide"
+          class="text-xs text-[var(--text-brand)] hover:underline font-medium inline-flex items-center gap-1 bg-[var(--surface-card-subtle)] border border-[var(--border-default)] px-2.5 py-1 rounded transition-colors"
+          data-testid="settings-guide-link"
+          title="Read the user-facing settings guide"
+        >
+          <span>📖</span>
+          <span>Settings Guide</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Card 1: Interface Preferences (Immediate) -->
+    <div
+      class="settings-card bg-[var(--surface-card)] border border-[var(--border-default)] rounded shadow"
+      data-testid="settings-interface-card"
     >
       <div
-        class="sticky top-0 z-20 flex items-center justify-between gap-3 rounded-t border-b border-[var(--border-default)] bg-[var(--surface-card)] px-6 py-4 backdrop-blur"
-        data-testid="settings-header"
+        class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-default)] px-6 py-3.5"
       >
-        <div class="flex items-center gap-3">
-          <h1 class="ui-page-title text-lg font-bold text-[var(--text-primary)]">
-            Application Settings
-          </h1>
-          <a
-            href="#/about/document/settings-guide"
-            class="text-xs text-[var(--text-brand)] hover:underline font-medium inline-flex items-center gap-1 bg-[var(--surface-card-subtle)] border border-[var(--border-default)] px-2.5 py-1 rounded transition-colors"
-            data-testid="settings-guide-link"
-            title="Read the user-facing settings guide"
-          >
-            <span>📖</span>
-            <span>Settings Guide</span>
-          </a>
-        </div>
-        <div class="flex shrink-0 items-center gap-3">
-          {#if settingsIsDirty}
-            <span
-              class="flex items-center gap-1.5 text-xs font-medium text-[var(--text-brand)]"
-              data-testid="settings-dirty-hint"
-            >
-              <span
-                aria-hidden="true"
-                class="inline-block h-2 w-2 rounded-full bg-[var(--control-accent)]"
-              ></span>
-              Unsaved changes
-            </span>
-          {/if}
-          <button
-            type="submit"
-            class="settings-primary-button menu-button-primary"
-            disabled={!settingsIsDirty ||
-              settingsSaveState === "saving" ||
-              busyActive ||
-              (settingsLoading && !settingsLoaded)}
-            title={settingsIsDirty ? "Save your changes" : "No unsaved changes"}
-          >
-            {settingsSaveState === "saving" ? "Saving..." : "Save settings"}
-          </button>
-        </div>
+        <h2 class="text-base font-bold text-[var(--text-primary)]">Interface Preferences</h2>
+        <span
+          class="text-xs font-medium text-[var(--text-muted)] bg-[var(--surface-card-subtle)] border border-[var(--border-default)] rounded px-2 py-0.5"
+        >
+          Applies straight away
+        </span>
       </div>
 
       <div class="p-6 space-y-6">
@@ -820,8 +804,198 @@
 
         <!-- 1b. Page Tips -->
         <PageTipsSetting />
+      </div>
+    </div>
 
-        <!-- 2. Google Gemini & AI Tagging -->
+    <!-- Card 2: Configuration (Requires Save settings) -->
+    <form
+      class="settings-card settings-form bg-[var(--surface-card)] border border-[var(--border-default)] rounded shadow"
+      onsubmit={saveSettingsFromBackend}
+      data-testid="settings-configuration-card"
+    >
+      <div
+        class="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-t border-b border-[var(--border-default)] bg-[var(--surface-card)] px-6 py-3.5 shadow-sm backdrop-blur"
+        data-testid="settings-header"
+      >
+        <div>
+          <h2 class="text-base font-bold text-[var(--text-primary)]">Configuration</h2>
+          <p class="text-xs text-[var(--text-muted)]">
+            Changes in this section are saved when you click Save settings.
+          </p>
+        </div>
+        <div class="flex shrink-0 items-center gap-3">
+          {#if settingsIsDirty}
+            <span
+              class="flex items-center gap-1.5 text-xs font-medium text-[var(--text-brand)]"
+              data-testid="settings-dirty-hint"
+            >
+              <span
+                aria-hidden="true"
+                class="inline-block h-2 w-2 rounded-full bg-[var(--control-accent)]"
+              ></span>
+              Unsaved changes
+            </span>
+          {/if}
+          <button
+            type="submit"
+            class="settings-primary-button menu-button-primary"
+            disabled={!settingsIsDirty ||
+              settingsSaveState === "saving" ||
+              busyActive ||
+              (settingsLoading && !settingsLoaded)}
+            title={settingsIsDirty ? "Save your changes" : "No unsaved changes"}
+          >
+            {settingsSaveState === "saving" ? "Saving..." : "Save settings"}
+          </button>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <!-- 2. Digitising & Format Rules -->
+        <div
+          class="border-b border-[var(--border-default)] pb-6 space-y-5"
+          data-testid="settings-format-rules-section"
+        >
+          <div data-testid="settings-master-formats-section">
+            <h2
+              class="text-sm font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-1.5"
+            >
+              <span>🧵</span>
+              <span>Digitising &amp; Master File Formats</span>
+            </h2>
+            <p class="text-sm text-[var(--text-secondary)] mb-3">
+              Select the digitising software and master working formats you use. When scanning and
+              importing, these editable source files will be paired alongside machine stitch files.
+              Unchecked formats are ignored.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+              {#each MASTER_FORMAT_PRESETS as preset}
+                <label
+                  class="flex items-start gap-2.5 p-2.5 rounded border border-[var(--border-default)] bg-[var(--surface-card-subtle)] hover:bg-[var(--surface-hover)] cursor-pointer text-sm text-[var(--text-primary)] transition-colors"
+                  data-testid={`master-format-preset-${preset.id}`}
+                >
+                  <input
+                    type="checkbox"
+                    class="mt-0.5 rounded border-[var(--border-default)] accent-[var(--text-brand)] cursor-pointer"
+                    checked={isPresetEnabled(preset)}
+                    onchange={() => togglePreset(preset)}
+                    disabled={busyActive}
+                  />
+                  <div>
+                    <span class="font-medium text-[var(--text-primary)] block">{preset.name}</span>
+                    <span class="text-xs text-[var(--text-muted)] font-mono">{preset.desc}</span>
+                  </div>
+                </label>
+              {/each}
+            </div>
+            <div>
+              <label
+                for="settings-custom-master-formats"
+                class="block text-xs font-semibold text-[var(--text-secondary)] mb-1"
+              >
+                Additional / Custom extensions <span class="font-normal text-[var(--text-muted)]"
+                  >(comma-separated)</span
+                >
+              </label>
+              <input
+                id="settings-custom-master-formats"
+                type="text"
+                value={settingsCustomMasterFormats}
+                oninput={(e) =>
+                  handleCustomFormatsChange(/** @type {HTMLInputElement} */ (e.target).value)}
+                placeholder="e.g. pxf, pat"
+                disabled={busyActive}
+                class="settings-input border border-[var(--border-default)] rounded px-3 py-1.5 text-sm font-mono w-full sm:w-80"
+                data-testid="settings-custom-master-formats"
+              />
+              <p class="mt-1 text-xs text-[var(--text-muted)]">
+                Active formats: <span class="font-mono text-[var(--text-brand)]"
+                  >{settingsEnabledMasterFormats || "none"}</span
+                >
+              </p>
+            </div>
+          </div>
+
+          <div
+            class="border-t border-[var(--border-default)] pt-5"
+            data-testid="settings-preferred-format-section"
+          >
+            <h2
+              class="text-sm font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-1.5"
+            >
+              <span>🧵</span>
+              <span>Preferred Stitch Format</span>
+            </h2>
+            <p class="text-sm text-[var(--text-secondary)] mb-3">
+              Select your primary machine stitch format. When multiple stitch formats exist for a
+              design, your preferred format is prioritised for preview rendering and editor launch.
+            </p>
+            <div class="space-y-2">
+              <label
+                for="settings-preferred-stitch-format"
+                class="block text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide"
+              >
+                Primary Stitch Format
+              </label>
+              <select
+                id="settings-preferred-stitch-format"
+                bind:value={settingsPreferredStitchFormat}
+                disabled={busyActive}
+                class="settings-input border border-[var(--border-default)] rounded px-3 py-2 text-sm w-72"
+                data-testid="settings-preferred-stitch-format-select"
+              >
+                <option value="pes">PES (Brother, Baby Lock, Bernina)</option>
+                <option value="jef">JEF (Janome, Elna, Kenmore)</option>
+                <option value="vp3">VP3 (Husqvarna Viking, Pfaff)</option>
+                <option value="dst">DST (Tajima / Commercial)</option>
+                <option value="exp">EXP (Melco, Bernina)</option>
+                <option value="hus">HUS (Husqvarna)</option>
+              </select>
+            </div>
+          </div>
+
+          <div
+            class="border-t border-[var(--border-default)] pt-5"
+            data-testid="settings-alphabet-compression-section"
+          >
+            <h2
+              class="text-sm font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-1.5"
+            >
+              <span>🔤</span>
+              <span>Alphabet &amp; Font Compression</span>
+            </h2>
+            <p class="text-sm text-[var(--text-secondary)] mb-3">
+              Choose how digital embroidery font and alphabet packages are catalogued during import.
+            </p>
+            <label
+              class="flex items-start gap-2.5 p-3 rounded border border-[var(--border-default)] bg-[var(--surface-card-subtle)] hover:bg-[var(--surface-hover)] cursor-pointer text-sm text-[var(--text-primary)] transition-colors"
+              data-testid="settings-zip-alphabets-label"
+            >
+              <input
+                type="checkbox"
+                class="mt-0.5 rounded border-[var(--border-default)] accent-[var(--text-brand)] cursor-pointer"
+                checked={settingsZipAlphabets}
+                onchange={(e) =>
+                  (settingsZipAlphabets = /** @type {HTMLInputElement} */ (e.target).checked)}
+                disabled={busyActive}
+                data-testid="settings-zip-alphabets-checkbox"
+              />
+              <div>
+                <span class="font-medium text-[var(--text-primary)] block">
+                  Compress full alphabet sets and catalogue preview samples only
+                </span>
+                <span class="text-xs text-[var(--text-secondary)] block mt-0.5">
+                  When enabled, imports detect alphabet collections and compress the full font set
+                  into a companion .zip archive (or copy an existing companion .zip) in the designs
+                  folder. Only representative preview glyphs (Upper A, Lower a, 9, and all
+                  punctuation &amp; symbol glyphs) for each size are catalogued in the database.
+                </span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- 3. Google Gemini & AI Tagging -->
         <div
           class="border-b border-[var(--border-default)] pb-6 space-y-4"
           data-testid="settings-gemini-section"
@@ -1042,11 +1216,8 @@
           </div>
         </div>
 
-        <!-- 3. Database Maintenance & Diagnostics -->
-        <div
-          class="border-b border-[var(--border-default)] pb-6 space-y-4"
-          data-testid="settings-db-maintenance-section"
-        >
+        <!-- 4. Database Maintenance & Diagnostics -->
+        <div class="space-y-4" data-testid="settings-db-maintenance-section">
           <div>
             <h2
               class="text-sm font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-1.5"
@@ -1154,151 +1325,28 @@
             </p>
           </div>
         </div>
+      </div>
+    </form>
 
-        <!-- 4. Digitising & Format Rules -->
-        <div
-          class="border-b border-[var(--border-default)] pb-6 space-y-5"
-          data-testid="settings-format-rules-section"
+    <!-- Card 3: Catalogue Storage & Diagnostics (Immediate) -->
+    <div
+      class="settings-card bg-[var(--surface-card)] border border-[var(--border-default)] rounded shadow"
+      data-testid="settings-storage-card"
+    >
+      <div
+        class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-default)] px-6 py-3.5"
+      >
+        <h2 class="text-base font-bold text-[var(--text-primary)]">
+          Catalogue Storage &amp; Diagnostics
+        </h2>
+        <span
+          class="text-xs font-medium text-[var(--text-muted)] bg-[var(--surface-card-subtle)] border border-[var(--border-default)] rounded px-2 py-0.5"
         >
-          <div data-testid="settings-master-formats-section">
-            <h2
-              class="text-sm font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-1.5"
-            >
-              <span>🧵</span>
-              <span>Digitising &amp; Master File Formats</span>
-            </h2>
-            <p class="text-sm text-[var(--text-secondary)] mb-3">
-              Select the digitising software and master working formats you use. When scanning and
-              importing, these editable source files will be paired alongside machine stitch files.
-              Unchecked formats are ignored.
-            </p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-              {#each MASTER_FORMAT_PRESETS as preset}
-                <label
-                  class="flex items-start gap-2.5 p-2.5 rounded border border-[var(--border-default)] bg-[var(--surface-card-subtle)] hover:bg-[var(--surface-hover)] cursor-pointer text-sm text-[var(--text-primary)] transition-colors"
-                  data-testid={`master-format-preset-${preset.id}`}
-                >
-                  <input
-                    type="checkbox"
-                    class="mt-0.5 rounded border-[var(--border-default)] accent-[var(--text-brand)] cursor-pointer"
-                    checked={isPresetEnabled(preset)}
-                    onchange={() => togglePreset(preset)}
-                    disabled={busyActive}
-                  />
-                  <div>
-                    <span class="font-medium text-[var(--text-primary)] block">{preset.name}</span>
-                    <span class="text-xs text-[var(--text-muted)] font-mono">{preset.desc}</span>
-                  </div>
-                </label>
-              {/each}
-            </div>
-            <div>
-              <label
-                for="settings-custom-master-formats"
-                class="block text-xs font-semibold text-[var(--text-secondary)] mb-1"
-              >
-                Additional / Custom extensions <span class="font-normal text-[var(--text-muted)]"
-                  >(comma-separated)</span
-                >
-              </label>
-              <input
-                id="settings-custom-master-formats"
-                type="text"
-                value={settingsCustomMasterFormats}
-                oninput={(e) =>
-                  handleCustomFormatsChange(/** @type {HTMLInputElement} */ (e.target).value)}
-                placeholder="e.g. pxf, pat"
-                disabled={busyActive}
-                class="settings-input border border-[var(--border-default)] rounded px-3 py-1.5 text-sm font-mono w-full sm:w-80"
-                data-testid="settings-custom-master-formats"
-              />
-              <p class="mt-1 text-xs text-[var(--text-muted)]">
-                Active formats: <span class="font-mono text-[var(--text-brand)]"
-                  >{settingsEnabledMasterFormats || "none"}</span
-                >
-              </p>
-            </div>
-          </div>
+          Applies straight away
+        </span>
+      </div>
 
-          <div
-            class="border-t border-[var(--border-default)] pt-5"
-            data-testid="settings-preferred-format-section"
-          >
-            <h2
-              class="text-sm font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-1.5"
-            >
-              <span>🧵</span>
-              <span>Preferred Stitch Format</span>
-            </h2>
-            <p class="text-sm text-[var(--text-secondary)] mb-3">
-              Select your primary machine stitch format. When multiple stitch formats exist for a
-              design, your preferred format is prioritised for preview rendering and editor launch.
-            </p>
-            <div class="space-y-2">
-              <label
-                for="settings-preferred-stitch-format"
-                class="block text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide"
-              >
-                Primary Stitch Format
-              </label>
-              <select
-                id="settings-preferred-stitch-format"
-                bind:value={settingsPreferredStitchFormat}
-                disabled={busyActive}
-                class="settings-input border border-[var(--border-default)] rounded px-3 py-2 text-sm w-72"
-                data-testid="settings-preferred-stitch-format-select"
-              >
-                <option value="pes">PES (Brother, Baby Lock, Bernina)</option>
-                <option value="jef">JEF (Janome, Elna, Kenmore)</option>
-                <option value="vp3">VP3 (Husqvarna Viking, Pfaff)</option>
-                <option value="dst">DST (Tajima / Commercial)</option>
-                <option value="exp">EXP (Melco, Bernina)</option>
-                <option value="hus">HUS (Husqvarna)</option>
-              </select>
-            </div>
-          </div>
-
-          <div
-            class="border-t border-[var(--border-default)] pt-5"
-            data-testid="settings-alphabet-compression-section"
-          >
-            <h2
-              class="text-sm font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-1.5"
-            >
-              <span>🔤</span>
-              <span>Alphabet &amp; Font Compression</span>
-            </h2>
-            <p class="text-sm text-[var(--text-secondary)] mb-3">
-              Choose how digital embroidery font and alphabet packages are catalogued during import.
-            </p>
-            <label
-              class="flex items-start gap-2.5 p-3 rounded border border-[var(--border-default)] bg-[var(--surface-card-subtle)] hover:bg-[var(--surface-hover)] cursor-pointer text-sm text-[var(--text-primary)] transition-colors"
-              data-testid="settings-zip-alphabets-label"
-            >
-              <input
-                type="checkbox"
-                class="mt-0.5 rounded border-[var(--border-default)] accent-[var(--text-brand)] cursor-pointer"
-                checked={settingsZipAlphabets}
-                onchange={(e) =>
-                  (settingsZipAlphabets = /** @type {HTMLInputElement} */ (e.target).checked)}
-                disabled={busyActive}
-                data-testid="settings-zip-alphabets-checkbox"
-              />
-              <div>
-                <span class="font-medium text-[var(--text-primary)] block">
-                  Compress full alphabet sets and catalogue preview samples only
-                </span>
-                <span class="text-xs text-[var(--text-secondary)] block mt-0.5">
-                  When enabled, imports detect alphabet collections and compress the full font set
-                  into a companion .zip archive (or copy an existing companion .zip) in the designs
-                  folder. Only representative preview glyphs (Upper A, Lower a, 9, and all
-                  punctuation &amp; symbol glyphs) for each size are catalogued in the database.
-                </span>
-              </div>
-            </label>
-          </div>
-        </div>
-
+      <div class="p-6 space-y-6">
         <!-- 5. Catalogue Storage -->
         <div class="space-y-4" data-testid="settings-catalogue-storage-section">
           <div>
@@ -1402,7 +1450,7 @@
           </p>
         </div>
       </div>
-    </form>
+    </div>
   </div>
 </section>
 

@@ -428,7 +428,9 @@ test.describe.serial("application settings", () => {
     await saveButton.click();
 
     await expect(page.getByTestId("settings-dirty-hint")).toBeHidden();
-    await expect(page.getByText("Settings saved successfully.").last()).toBeVisible();
+    await expect(
+      page.getByText("Settings saved successfully.").last(),
+    ).toBeVisible();
 
     // Verify clean state on reload
     await page.reload();
@@ -469,8 +471,25 @@ test.describe.serial("application settings", () => {
     await expect(compactOnlyButton).toBeVisible();
     await expect(backupAndCompactButton).toBeVisible();
 
-    // Dismiss with cancel
     await cancelButton.click();
     await expect(modal).toBeHidden();
+  });
+
+  test("keeps Save settings visible in the sticky Configuration header when scrolled down", async ({
+    page,
+  }) => {
+    await gotoRoute(page, "#/admin/system/settings");
+
+    await expect(page.getByTestId("settings-interface-card")).toBeVisible();
+    await expect(page.getByTestId("settings-configuration-card")).toBeVisible();
+    await expect(page.getByTestId("settings-storage-card")).toBeVisible();
+
+    // Scroll down to Database Maintenance at the bottom of the Configuration card
+    await page
+      .locator("#settings-db-idle-check-interval")
+      .scrollIntoViewIfNeeded();
+
+    const saveButton = page.getByRole("button", { name: "Save settings" });
+    await expect(saveButton).toBeInViewport();
   });
 });
