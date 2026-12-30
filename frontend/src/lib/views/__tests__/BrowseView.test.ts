@@ -2597,10 +2597,15 @@ describe("BrowseView", () => {
       await screen.findByText("rose.pes");
 
       // Single-click the card's link button.
+      const card = document.querySelector(".browse-card") as HTMLElement;
+      const cardCheckbox = card.querySelector(".browse-design-checkbox") as HTMLInputElement;
       const cardButton = document.querySelector(".browse-card-link") as HTMLButtonElement;
+      expect(cardCheckbox.checked).toBe(false);
       await fireEvent.click(cardButton);
 
       expect(navigateTo).not.toHaveBeenCalled();
+      expect(cardCheckbox.checked).toBe(true);
+      expect(card).toHaveAttribute("data-selected", "true");
       const dialog = screen.getByRole("dialog");
       expect(within(dialog).getByText("Choose Tags for Selected Designs")).toBeInTheDocument();
       expect(within(dialog).getByText("1 design selected.")).toBeInTheDocument();
@@ -2618,6 +2623,7 @@ describe("BrowseView", () => {
           stitchingTagsVerified: true,
         });
       });
+      expect(cardCheckbox.checked).toBe(false);
     });
 
     it("navigates to design detail on double click and cancels the pending single-click tag modal", async () => {
@@ -3642,12 +3648,15 @@ describe("BrowseView", () => {
       expect(screen.getByText("1 design selected")).toBeInTheDocument();
       expect(cards[0]).toHaveAttribute("data-selected", "false");
 
-      // Plain single-click opens the tag chooser for that single design without changing checked cards.
+      // Plain single-click opens the tag chooser for that single design, checking
+      // its checkbox while open and restoring the prior selection on close.
       await fireEvent.click(cardButtons[0]);
       expect(navigateTo).not.toHaveBeenCalled();
+      expect(cards[0]).toHaveAttribute("data-selected", "true");
       const singleDialog = screen.getByRole("dialog");
       expect(within(singleDialog).getByText("1 design selected.")).toBeInTheDocument();
       await fireEvent.click(within(singleDialog).getByRole("button", { name: "Cancel" }));
+      expect(cards[0]).toHaveAttribute("data-selected", "false");
       expect(screen.getByText("1 design selected")).toBeInTheDocument();
       expect(cards[1]).toHaveAttribute("data-selected", "true");
 

@@ -882,16 +882,18 @@ test.describe("selection and bulk toolbar", () => {
     await expect(header).toContainText("2 of 4 selected");
     await expect(cards.nth(1)).toHaveAttribute("data-selected", "false");
 
-    // Plain single-clicking the 4th card opens the tag chooser for that single design
-    // without disturbing the existing checked selection (cards 1 & 3).
+    // Plain single-clicking the 4th card opens the tag chooser for that single design,
+    // checking its checkbox while open and restoring the existing selection (cards 1 & 3) on close.
     await cards.nth(3).locator("button.browse-card-link").click();
     const singleTagDialog = page.getByRole("dialog", {
       name: "Choose Tags for Selected Designs",
     });
     await expect(singleTagDialog).toBeVisible();
+    await expect(cards.nth(3)).toHaveAttribute("data-selected", "true");
     await expect(singleTagDialog).toContainText("1 design selected.");
     await singleTagDialog.getByRole("button", { name: "Cancel" }).click();
     await expect(singleTagDialog).toHaveCount(0);
+    await expect(cards.nth(3)).toHaveAttribute("data-selected", "false");
     await expect(header).toContainText("2 of 4 selected");
 
     // Double-clicking the 4th card opens Design Detail, and returning via Back keeps cards 1 & 3 checked.

@@ -118,6 +118,13 @@
   let browseBulkModalOpen = $state(false);
   /** @type {number[]} */
   let browseTagModalTargetIds = $state([]);
+  /**
+   * Design ID temporarily checked in `browseSelectedIds` when a plain
+   * single-click opens the tag chooser for an unchecked card. Unchecked again
+   * when the tag chooser closes so existing selections stay untouched.
+   * @type {number | null}
+   */
+  let singleClickTempSelectedId = $state(null);
   let browseApplyingTags = $state(false);
   /** @type {Array<number | string>} */
   let browseBulkTagAddIds = $state([]);
@@ -1191,7 +1198,26 @@
 
   function openBulkTagModal() {
     if (browseSelectedIds.size === 0) return;
+    singleClickTempSelectedId = null;
     openTagModalForIds(Array.from(browseSelectedIds));
+  }
+
+  /**
+   * Open the tag chooser for a single design triggered by a plain card click
+   * (or keyboard Enter/Space). Checks the card's checkbox while the tag
+   * chooser is open so the user can see which design is being tagged, then
+   * unchecks it on close if it was not already selected beforehand.
+   * @param {number} targetId
+   */
+  function openSingleDesignTagModal(targetId) {
+    if (!Number.isFinite(targetId)) return;
+    if (!browseSelectedIds.has(targetId)) {
+      browseSelectedIds.add(targetId);
+      singleClickTempSelectedId = targetId;
+    } else {
+      singleClickTempSelectedId = null;
+    }
+    openTagModalForIds([targetId]);
   }
 
   /**
@@ -1201,6 +1227,10 @@
     if (browseApplyingTags && !force) return;
     browseBulkModalOpen = false;
     browseTagModalTargetIds = [];
+    if (singleClickTempSelectedId !== null) {
+      browseSelectedIds.delete(singleClickTempSelectedId);
+      singleClickTempSelectedId = null;
+    }
   }
 
   /**
@@ -1616,7 +1646,7 @@
     // no double-click counterpart, so open the tag chooser immediately.
     if (event.detail === 0) {
       clearPendingBrowseCardClick();
-      openTagModalForIds([Number(item.id)]);
+      openSingleDesignTagModal(Number(item.id));
       return;
     }
     // Delay mouse single-click briefly to distinguish it from a double-click
@@ -1625,7 +1655,7 @@
     const targetId = Number(item.id);
     browseCardClickTimer = setTimeout(() => {
       browseCardClickTimer = null;
-      openTagModalForIds([targetId]);
+      openSingleDesignTagModal(targetId);
     }, BROWSE_CARD_CLICK_DELAY_MS);
   }
 
