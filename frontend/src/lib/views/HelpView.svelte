@@ -428,16 +428,15 @@
     <div class="route-card rounded shadow p-4 space-y-3 text-sm">
       <ul class="list-disc list-outside pl-5 space-y-2 text-[var(--text-secondary)]">
         <li>
-          <strong>Tagging scopes:</strong> Target untagged designs only, specific folders, or your entire
-          collection without overwriting verified tags.
+          <strong>Image Tagging:</strong> Apply file &amp; folder rules or optional Gemini Vision to assign
+          image tags across untagged designs, specific folders, or your entire collection without overwriting
+          verified tags.
         </li>
         <li>
-          <strong>Local stitching backfill:</strong> Detect stitch types (e.g. Satin Stitch, Applique,
-          Lace) from pattern geometry.
-        </li>
-        <li>
-          <strong>File maintenance:</strong> Regenerate preview thumbnails, refresh thread colour and
-          stitch totals, or update hoop matching.
+          <strong>Stitching tags &amp; file maintenance:</strong> Use
+          <strong>Maintenance &amp; File Processing</strong> to detect stitch types (e.g. Satin Stitch,
+          Applique, Lace) from pattern geometry, regenerate preview thumbnails, refresh thread colour
+          and stitch totals, or update hoop matching.
         </li>
         <li>
           <strong>Tag verification workflow:</strong> Automated tagging clusters similar designs together

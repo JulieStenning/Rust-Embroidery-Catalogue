@@ -393,9 +393,9 @@ describe("HelpView", () => {
       });
       expect(adminLink).toHaveAttribute("href", "#/admin/batch-operations");
 
-      expect(section.getByText("Tagging scopes:")).toBeInTheDocument();
-      expect(section.getByText("Local stitching backfill:")).toBeInTheDocument();
-      expect(section.getByText("File maintenance:")).toBeInTheDocument();
+      expect(section.getByText("Image Tagging:")).toBeInTheDocument();
+      expect(section.getByText("Stitching tags & file maintenance:")).toBeInTheDocument();
+      expect(section.getByText("Maintenance & File Processing")).toBeInTheDocument();
       expect(section.getByText("Tag verification workflow:")).toBeInTheDocument();
 
       const guideLink = section.getByRole("link", {

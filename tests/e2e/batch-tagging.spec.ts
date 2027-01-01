@@ -9,12 +9,12 @@ import { clickNav, gotoRoute, mainMenu } from "./helpers";
 import { DATA_ROOT_PATH, DATABASE_FILENAME } from "./paths";
 
 /**
- * End-to-end tests for the "Tagging & Categorisation" tab on the Batch Operations
+ * End-to-end tests for the "Image Tagging" tab on the Batch Operations
  * admin page (accessed via top navigation "Admin: Batch Operations" or `#/admin/batch-operations`).
  *
  * Exercises the real Tauri WebView2 application, IPC layer, and SQLite database.
  */
-test.describe.serial("batch operations - tagging & categorisation", () => {
+test.describe.serial("batch operations - image tagging", () => {
   test("navigates to Batch Operations from the top menu link and defaults to Tagging tab", async ({
     page,
   }) => {
@@ -32,12 +32,12 @@ test.describe.serial("batch operations - tagging & categorisation", () => {
       ),
     ).toBeVisible();
 
-    // Mode tablist renders with "Tagging & Categorisation" active by default
+    // Mode tablist renders with "Image Tagging" active by default
     const tablist = page.getByTestId("batch-operations-tablist");
     await expect(tablist).toBeVisible();
 
     const taggingTab = tablist.getByRole("tab", {
-      name: "Tagging & Categorisation",
+      name: "Image Tagging",
     });
     const maintenanceTab = tablist.getByRole("tab", {
       name: "Maintenance & File Processing",
@@ -65,7 +65,7 @@ test.describe.serial("batch operations - tagging & categorisation", () => {
 
     const tablist = page.getByTestId("batch-operations-tablist");
     const taggingTab = tablist.getByRole("tab", {
-      name: "Tagging & Categorisation",
+      name: "Image Tagging",
     });
     const maintenanceTab = tablist.getByRole("tab", {
       name: "Maintenance & File Processing",
@@ -208,7 +208,7 @@ test.describe.serial("batch operations - tagging & categorisation", () => {
     // Step 3: Merge Strategy
     await expect(
       page.getByRole("heading", {
-        name: "3. What should happen to existing tags?",
+        name: "3. What should happen to existing image tags?",
       }),
     ).toBeVisible();
 
@@ -223,11 +223,7 @@ test.describe.serial("batch operations - tagging & categorisation", () => {
     // Callout linking to Maintenance tab for technical/stitch operations
     const callout = page.getByTestId("tagging-maintenance-callout");
     await expect(callout).toBeVisible();
-    await expect(
-      callout.getByText(
-        "Looking for technical stitch tags or file properties?",
-      ),
-    ).toBeVisible();
+    await expect(callout.getByText("Image tags only:")).toBeVisible();
     await expect(
       callout.getByRole("button", { name: "Maintenance & File Processing" }),
     ).toBeVisible();
@@ -242,7 +238,7 @@ test.describe.serial("batch operations - tagging & categorisation", () => {
     ).toBeVisible();
 
     const reviewButton = page.getByRole("button", {
-      name: "Review & Start Tagging",
+      name: "Review & Start Image Tagging",
       exact: true,
     });
     await expect(reviewButton).toBeVisible();
@@ -298,7 +294,10 @@ test.describe.serial("batch operations - tagging & categorisation", () => {
 
     // Open confirmation modal and start tagging
     await page
-      .getByRole("button", { name: "Review & Start Tagging", exact: true })
+      .getByRole("button", {
+        name: "Review & Start Image Tagging",
+        exact: true,
+      })
       .click();
     const modal = page.getByTestId("tagging-confirm-modal");
     await expect(modal).toBeVisible();
@@ -445,7 +444,10 @@ test.describe.serial("batch operations - tagging & categorisation", () => {
 
     // 4. Check confirmation modal with AI goal displays estimated time
     await page
-      .getByRole("button", { name: "Review & Start Tagging", exact: true })
+      .getByRole("button", {
+        name: "Review & Start Image Tagging",
+        exact: true,
+      })
       .click();
     const modal = page.getByTestId("tagging-confirm-modal");
     await expect(modal).toBeVisible();

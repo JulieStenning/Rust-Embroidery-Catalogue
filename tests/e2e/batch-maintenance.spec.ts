@@ -34,7 +34,7 @@ test.describe.serial("batch operations - maintenance & file processing", () => {
       name: "Maintenance & File Processing",
     });
     const taggingTab = tablist.getByRole("tab", {
-      name: "Tagging & Categorisation",
+      name: "Image Tagging",
     });
 
     // Switch to Maintenance tab

@@ -158,7 +158,9 @@ describe("BatchOperationsView initial render", () => {
     render(BatchOperationsView);
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Review & Start Tagging" })).not.toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: "Review & Start Image Tagging" })
+      ).not.toBeDisabled();
     });
     expect(screen.getByRole("button", { name: "Stop" })).toBeDisabled();
   });

@@ -78,11 +78,13 @@ describe("BatchOperationsView two-tab navigation", () => {
 
   it("shows the Tagging tab by default with its actions, not the Maintenance ones", async () => {
     render(BatchOperationsView);
-    expect(screen.getByRole("tab", { name: /Tagging & Categorisation/i })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: /Image Tagging/i })).toHaveAttribute(
       "aria-selected",
       "true"
     );
-    expect(screen.getByRole("button", { name: "Review & Start Tagging" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Review & Start Image Tagging" })
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Review & Start Maintenance" })
     ).not.toBeInTheDocument();
@@ -100,7 +102,7 @@ describe("BatchOperationsView two-tab navigation", () => {
     );
     expect(screen.getByRole("button", { name: "Review & Start Maintenance" })).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Review & Start Tagging" })
+      screen.queryByRole("button", { name: "Review & Start Image Tagging" })
     ).not.toBeInTheDocument();
 
     // No maintenance task is selected → the run is disabled.

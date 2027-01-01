@@ -2,7 +2,7 @@
 
 Reference for batch processing and backfill subsystem behaviour (`src/services/backfill.rs`, `frontend/src/lib/views/BatchOperationsView.svelte`).
 
-## Tagging & Categorisation
+## Image Tagging
 
 ### Goals
 | Goal | Mode | Description |

@@ -8,13 +8,15 @@ You can run automated tagging, detect stitch types from embroidery geometry, ref
 
 ## Tag designs using File & Folder Rules (free and offline)
 
+Use the **Image Tagging** tab to assign image (subject) tags. Stitching tags are handled under **Maintenance & File Processing**.
+
 1. Open [Admin → Batch Operations](#/admin/batch-operations).
-2. On the **Tagging & Categorisation** tab, choose **Apply file & folder rules** under **Goal**.
-3. Under **Target Scope**, choose whether to tag **Untagged designs only**, a **Specific Folder(s)**, or your **Entire collection**.
-4. Choose a **Merge Mode**:
-   - **Add to existing tags**: keeps your current tags and adds any newly discovered ones.
-   - **Reset and replace all tags**: replaces unverified tags with fresh results.
-5. Click **Start Tagging**, then confirm.
+2. On the **Image Tagging** tab, choose **Apply file & folder rules** under **What do you want to do?**.
+3. Choose which designs to process: **Untagged designs only**, **Specific folder(s)**, or **Entire collection**.
+4. Choose what should happen to existing image tags:
+   - **Add new tags only**: keeps your current image tags and adds any newly discovered ones.
+   - **Complete reset**: replaces image tags on the selected designs with fresh results.
+5. Click **Review & Start Image Tagging**, then confirm.
 
 ---
 
@@ -23,9 +25,9 @@ You can run automated tagging, detect stitch types from embroidery geometry, ref
 AI tagging sends design thumbnails to Google Gemini to suggest subject tags (such as flowers, animals, or holidays). It requires an API key.
 
 1. If you haven't already entered your Google API key, add it in [Admin → Settings](#/admin/system/settings). See [Settings](SETTINGS.md).
-2. In [Admin → Batch Operations](#/admin/batch-operations), choose **Enrich with Gemini Vision** under **Goal**.
-3. Under **Target Scope**, select which designs to analyse (e.g. **Designs missing Gemini Vision analysis** or **Specific Folder(s)**).
-4. Click **Start Tagging**, then confirm.
+2. In [Admin → Batch Operations](#/admin/batch-operations) on the **Image Tagging** tab, choose **Enrich with Gemini Vision**.
+3. Select which designs to analyse (e.g. **Designs missing Gemini Vision analysis** or **Specific folder(s)**).
+4. Click **Review & Start Image Tagging**, then confirm.
 5. Keep the application open while the batch runs.
 
 ---
@@ -39,7 +41,7 @@ AI tagging sends design thumbnails to Google Gemini to suggest subject tags (suc
    - **Generate preview images**: regenerates thumbnail previews and dimensions.
    - **Recalculate colour / stitch counts**: refreshes stitch totals, unique thread colours, and colour changes from the files.
    - **Recalculate hoop & dimensions**: updates hoop matching and bounding dimensions.
-4. Click **Start Maintenance**, then confirm.
+4. Click **Review & Start Maintenance**, then confirm.
 
 ---
 

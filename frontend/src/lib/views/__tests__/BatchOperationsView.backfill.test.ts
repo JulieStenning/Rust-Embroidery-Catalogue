@@ -63,7 +63,7 @@ const backfillResult = (overrides = {}) => ({
 /** Opens the pre-flight modal and confirms the run. */
 async function startRun() {
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Review & Start Tagging" }));
+  await user.click(screen.getByRole("button", { name: "Review & Start Image Tagging" }));
   await user.click(screen.getByRole("button", { name: "Start Tagging" }));
 }
 
@@ -184,7 +184,7 @@ describe("BatchOperationsView run unified backfill", () => {
     await screen.findAllByText("10 designs");
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Review & Start Tagging" }));
+    await user.click(screen.getByRole("button", { name: "Review & Start Image Tagging" }));
 
     const modal = within(screen.getByTestId("tagging-confirm-modal"));
     expect(modal.getByText(/Ready to Retag/)).toBeInTheDocument();
@@ -205,7 +205,7 @@ describe("BatchOperationsView run unified backfill", () => {
     await screen.findAllByText("10 unverified · 2 verified");
 
     // Default: verified designs excluded.
-    await user.click(screen.getByRole("button", { name: "Review & Start Tagging" }));
+    await user.click(screen.getByRole("button", { name: "Review & Start Image Tagging" }));
     let modalEl = screen.getByTestId("tagging-confirm-modal");
     expect(modalEl).toHaveTextContent(/Verified designs:/);
     expect(modalEl).toHaveTextContent(/Excluded/);
@@ -213,7 +213,7 @@ describe("BatchOperationsView run unified backfill", () => {
     // Unchecking exclusion flips the modal to "Included" and the run forwards false.
     await user.click(within(modalEl).getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("checkbox", { name: /Exclude human-verified designs/ }));
-    await user.click(screen.getByRole("button", { name: "Review & Start Tagging" }));
+    await user.click(screen.getByRole("button", { name: "Review & Start Image Tagging" }));
     modalEl = screen.getByTestId("tagging-confirm-modal");
     expect(modalEl).toHaveTextContent(/Included/);
 
@@ -232,7 +232,7 @@ describe("BatchOperationsView run unified backfill", () => {
     await user.click(screen.getByRole("radio", { name: /Enrich with Gemini Vision/i }));
     await screen.findAllByText("10 unverified · 2 verified");
 
-    await user.click(screen.getByRole("button", { name: "Review & Start Tagging" }));
+    await user.click(screen.getByRole("button", { name: "Review & Start Image Tagging" }));
     const modalEl = screen.getByTestId("tagging-confirm-modal");
     expect(modalEl).toHaveTextContent(/Estimated Time/);
     // Paid key with the default (blank) delay is not paced, so no rate-limit note.
@@ -250,7 +250,7 @@ describe("BatchOperationsView run unified backfill", () => {
     await user.click(screen.getByRole("radio", { name: /Enrich with Gemini Vision/i }));
     await screen.findAllByText("10 unverified · 2 verified");
 
-    await user.click(screen.getByRole("button", { name: "Review & Start Tagging" }));
+    await user.click(screen.getByRole("button", { name: "Review & Start Image Tagging" }));
     const modalEl = screen.getByTestId("tagging-confirm-modal");
     expect(modalEl).toHaveTextContent(/paced to respect Gemini rate limits/);
   });
@@ -274,7 +274,7 @@ describe("BatchOperationsView run unified backfill", () => {
     await screen.findByRole("radio", { name: /Apply file & folder rules/i });
     await user.click(screen.getByRole("radio", { name: /Enrich with Gemini Vision/i }));
     await screen.findAllByText(/unverified ·/);
-    await user.click(screen.getByRole("button", { name: "Review & Start Tagging" }));
+    await user.click(screen.getByRole("button", { name: "Review & Start Image Tagging" }));
     const paidEl = screen.getByTestId("tagging-confirm-modal");
     const paidMinutes = minutesFromModal(paidEl);
     expect(paidMinutes).toBeGreaterThan(0);
@@ -290,7 +290,7 @@ describe("BatchOperationsView run unified backfill", () => {
     await screen.findByRole("radio", { name: /Apply file & folder rules/i });
     await user.click(screen.getByRole("radio", { name: /Enrich with Gemini Vision/i }));
     await screen.findAllByText(/unverified ·/);
-    await user.click(screen.getByRole("button", { name: "Review & Start Tagging" }));
+    await user.click(screen.getByRole("button", { name: "Review & Start Image Tagging" }));
     const freeEl = screen.getByTestId("tagging-confirm-modal");
     const freeMinutes = minutesFromModal(freeEl);
 
@@ -319,7 +319,7 @@ describe("BatchOperationsView run unified backfill", () => {
     await user.click(subfolders);
     expect(subfolders).not.toBeChecked();
 
-    await user.click(screen.getByRole("button", { name: "Review & Start Tagging" }));
+    await user.click(screen.getByRole("button", { name: "Review & Start Image Tagging" }));
     await user.click(screen.getByRole("button", { name: "Start Tagging" }));
 
     await waitFor(() => {
@@ -383,7 +383,9 @@ describe("BatchOperationsView run unified backfill", () => {
       );
     });
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Review & Start Tagging" })).not.toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: "Review & Start Image Tagging" })
+      ).not.toBeDisabled();
     });
     expect(screen.queryByText("Last run summary")).not.toBeInTheDocument();
   });

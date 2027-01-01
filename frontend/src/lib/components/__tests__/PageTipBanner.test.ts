@@ -89,6 +89,21 @@ describe("PageTipBanner", () => {
     }
   });
 
+  it("distinguishes Image Tagging from Maintenance & File Processing in Batch Operations tips", () => {
+    render(PageTipBanner, { props: { currentRoute: "#/admin/batch-operations" } });
+
+    expect(
+      screen.getByText(
+        "Use the Image Tagging tab to run automatic image tagging (from file and folder names or optional AI) across many designs at once."
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Use the Maintenance & File Processing tab to detect stitching tags from stitch geometry, regenerate thumbnails, refresh stitch and colour counts, and recalculate hoop matches."
+      )
+    ).toBeInTheDocument();
+  });
+
   it("allows dismissing an individual tip and restoring it", async () => {
     render(PageTipBanner, { props: { currentRoute: "#/designs" } });
 

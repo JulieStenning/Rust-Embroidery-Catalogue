@@ -67,7 +67,7 @@ describe("BatchOperationsView live progress", () => {
 
     const user = userEvent.setup();
     await screen.findByRole("radio", { name: /Apply file & folder rules/i });
-    await user.click(screen.getByRole("button", { name: "Review & Start Tagging" }));
+    await user.click(screen.getByRole("button", { name: "Review & Start Image Tagging" }));
     await user.click(screen.getByRole("button", { name: "Start Tagging" }));
 
     // Before any design completes, the button shows the "getting ready" state.

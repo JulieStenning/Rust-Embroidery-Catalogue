@@ -294,9 +294,9 @@ await editingRow.getByRole("button", { name: "Save" }).click();
     (`design_count > 0`, e.g. seeded `Hoop B`) warning banner and toast
     (`Deleting '...' will clear assignment from X design(s).`), proving design records are preserved.
   - Sub-tab switching between Designers, Tags, Sources, and Hoops.
-- `batch-tagging.spec.ts` covers the **Tagging & Categorisation** workflow on the Batch
+- `batch-tagging.spec.ts` covers the **Image Tagging** workflow on the Batch
   Operations admin page (`#/admin/batch-operations`, reached via top nav *Batch Operations*):
-  - Sub-tab switching between *Tagging & Categorisation* and *Maintenance & File Processing*.
+  - Sub-tab switching between *Image Tagging* and *Maintenance & File Processing*.
   - Unconfigured Google API key detection banner (`"No Google API key is configured in Settings..."`)
   - and Settings direct link (`#/admin/system/settings`).
   - Disabling of Gemini Vision goals (`Enrich with Gemini Vision`, `Full re-scan`) when no API key is set,

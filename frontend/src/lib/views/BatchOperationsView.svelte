@@ -148,7 +148,7 @@
   // Protect human-verified designs from being overwritten by an automated pass.
   let excludeVerified = $state(true);
   let showConfirm = $state(false);
-  // Two-tab organisation: "Tagging & Categorisation" (default) vs
+  // Two-tab organisation: "Image Tagging" (default) vs
   // "Maintenance & File Processing". Maintenance-only runs process the whole
   // catalogue via `runMaintenanceBackfill`.
   let activeTab = $state<"tagging" | "maintenance">("tagging");
@@ -636,7 +636,7 @@
           : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'}"
         onclick={() => (activeTab = "tagging")}
       >
-        Tagging &amp; Categorisation
+        Image Tagging
       </button>
       <button
         type="button"
@@ -652,6 +652,26 @@
     </div>
 
     {#if activeTab === "tagging"}
+      <!-- Callout to Maintenance tab for technical/stitch operations -->
+      <div
+        class="rounded border border-[var(--border-default)] bg-[var(--surface-card-subtle)] px-4 py-2.5 flex items-start gap-2.5 text-xs text-[var(--text-secondary)]"
+        data-testid="tagging-maintenance-callout"
+      >
+        <span class="text-sm select-none leading-tight" aria-hidden="true">💡</span>
+        <p class="leading-relaxed">
+          <strong class="text-[var(--text-primary)]">Image tags only:</strong>
+          Stitching tags (<em>Satin Stitch</em>, <em>Filled</em>), preview images, thread colour
+          counts, and hoop dimensions are calculated from stitch files under
+          <button
+            type="button"
+            class="text-[var(--text-brand)] underline font-medium hover:underline cursor-pointer inline"
+            onclick={switchToMaintenanceTab}
+          >
+            Maintenance &amp; File Processing
+          </button>.
+        </p>
+      </div>
+
       <!-- API Key Status -->
       {#if !taggingHasGoogleApiKey}
         <div class="notice-info rounded px-4 py-3 text-sm">
@@ -860,7 +880,7 @@
       <!-- Step 3: Merge -->
       <div class="route-card p-6 space-y-4">
         <h2 class="text-base font-semibold text-[var(--text-primary)]">
-          3. What should happen to existing tags?
+          3. What should happen to existing image tags?
         </h2>
         <div class="space-y-2">
           {#each MERGE_OPTIONS as option}
@@ -892,30 +912,6 @@
         </p>
       </div>
 
-      <!-- Callout to Maintenance tab for technical/stitch operations -->
-      <div
-        class="rounded border border-[var(--border-default)] bg-[var(--surface-card-subtle)] p-4 flex items-start gap-3 text-xs text-[var(--text-secondary)]"
-        data-testid="tagging-maintenance-callout"
-      >
-        <span class="text-base select-none" aria-hidden="true">💡</span>
-        <div class="space-y-1">
-          <span class="font-semibold text-[var(--text-primary)]"
-            >Looking for technical stitch tags or file properties?</span
-          >
-          <p>
-            Stitching tags (<em>Satin Stitch</em>, <em>Filled</em>), preview images, thread colour
-            counts, and hoop dimensions are calculated directly from stitch files under
-            <button
-              type="button"
-              class="text-[var(--text-brand)] underline font-medium hover:underline cursor-pointer inline"
-              onclick={switchToMaintenanceTab}
-            >
-              Maintenance &amp; File Processing
-            </button>.
-          </p>
-        </div>
-      </div>
-
       <!-- Run / Stop Buttons -->
       <div class="flex flex-wrap items-center gap-3">
         <button
@@ -923,7 +919,7 @@
           onclick={() => (showConfirm = true)}
           disabled={taggingRunInFlight || taggingActionsLoading || busyActive}
         >
-          {taggingRunInFlight ? taggingRunButtonLabel : "Review & Start Tagging"}
+          {taggingRunInFlight ? taggingRunButtonLabel : "Review & Start Image Tagging"}
         </button>
         <button
           class="menu-button-danger"
@@ -941,7 +937,7 @@
           >{" "}
           recomputes &amp; overwrites the data for every design;
           <strong>missing previews</strong>{" "}
-          fills the gaps in the designs that lack an image. No tags are ever changed.
+          fills the gaps in the designs that lack an image. No image tags are ever changed.
         </p>
         <div class="space-y-2">
           <label
