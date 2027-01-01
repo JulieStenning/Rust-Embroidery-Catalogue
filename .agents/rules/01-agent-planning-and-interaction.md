@@ -13,6 +13,7 @@
     - ❌ `'@DesignDetailView.svelte'`, `"@MainView.svelte"`, `DesignDetailView.svelte`
 
 - **Documentation Updates on User Task Changes:** When a change alters what a user does — a new task, changed steps, a renamed or moved control, a removed feature, or a new decision the user must make — update the relevant in-app help (@HelpView.svelte) and user-facing guidance (in `docs/User-Facing-Guidance/`), and maintain test coverage in `HelpView.test.ts`. Changes to internal behaviour that do not alter the user's task do **not** require a user documentation update; record them in developer documentation instead. All user documentation must follow the **User Documentation Standard (Minimalism)** below.
+- **Contextual Page Tips Maintenance:** Whenever offering advice, planning, or implementing new user-facing functionality or changes to existing pages, workflows, shortcuts, or controls, audit the page tips registry (`frontend/src/lib/data/pageTips.ts`) and follow the **Contextual Page Tips Standard** below.
 
 ## 📖 User Documentation Standard (Minimalism)
 
@@ -47,7 +48,27 @@ Put that material in `docs/Specs/`, `docs/architecture_decisions/` (ADRs) or `do
 
 - Prefer editing or deleting over appending. If a page grows, check whether detail has crept in that belongs in developer documentation.
 - Keep the British English and clickable in-app link invariants.
-- **British English Spelling Invariant:** All user-facing text, UI labels, tooltips, dialogs, error messages, in-app help (@HelpView.svelte), and guidance documentation (`docs/User-Facing-Guidance/`) must strictly use **British English** spelling (`colour`, `behaviour`, `optimise`, `recognise`, `normalise`, `customise`, `licence` [noun], `cancelling`). Technical identifiers in code or backticks remain exact.
+- **British English Spelling Invariant:** All user-facing text, UI labels, tooltips, page tips (`frontend/src/lib/data/pageTips.ts`), dialogs, error messages, in-app help (@HelpView.svelte), and guidance documentation (`docs/User-Facing-Guidance/`) must strictly use **British English** spelling (`colour`, `behaviour`, `optimise`, `recognise`, `normalise`, `customise`, `licence` [noun], `cancelling`). Technical identifiers in code or backticks remain exact.
+
+## 💡 Contextual Page Tips Standard
+
+Contextual page tips are defined centrally in `frontend/src/lib/data/pageTips.ts`, rendered automatically by @PageTipBanner.svelte inside @MainView.svelte, and managed globally via @PageTipsSetting.svelte and `pageTipsStore.ts`.
+
+### When to add, amend, or remove tips
+
+- **New page, tab, or route:** Add a `PageTipGroup` entry in `PAGE_TIPS_REGISTRY`, ensure `resolvePageTipKey(route)` maps the route to that key (unless intentionally excluded such as print views, Help, or About), set `helpSection` to the matching @HelpView.svelte section, and add route coverage in `PageTipBanner.test.ts`.
+- **New user-facing functionality on an existing page:** Add a concise tip (or expand an existing related tip) when the capability is non-obvious, introduces a shortcut or workflow, or helps users avoid mistakes.
+- **Changes to or removal of existing functionality:** Review every tip in the affected `PageTipGroup`(s) and amend or remove any tip whose control labels, shortcuts, tab names, or behaviour changed so tips never contradict the UI.
+- **Internal-only changes:** Changes with no user-visible impact do not require page tip updates.
+
+### Authoring and versioning rules
+
+- **Versioned tip IDs (`<page>.<slug>.vN`):**
+  - Keep the existing ID for minor wording or typo tweaks that do not change the guidance.
+  - Bump the version (e.g. `.v1` → `.v2`) for material behaviour changes, or add a new ID for brand-new features, so existing users who dismissed earlier tips see only the new/changed tip without resetting their other dismissed tips.
+- **Window mode awareness:** Set `editOnly: true` for tips describing editing or mutating actions unavailable in Read-Only windows, and `readOnly: true` for Read-Only-specific guidance.
+- **Concise British English copy:** Keep each tip to one clear, actionable sentence (or short two-clause sentence) using exact on-screen control labels and British English spelling — no internal implementation details.
+- **Test coverage:** Update `frontend/src/lib/components/__tests__/PageTipBanner.test.ts` (and `pageTipsStore.test.ts` if store behaviour changes) whenever routes or key tips are added, modified, or removed.
 
 ### Svelte Module Inventory (Current as of October 2026)
 
@@ -91,6 +112,8 @@ Put that material in `docs/Specs/`, `docs/architecture_decisions/` (ADRs) or `do
 - @FirstImportSuccessBanner.svelte
 - @MasterFormatsSelector.svelte
 - @Notice.svelte
+- @PageTipBanner.svelte
+- @PageTipsSetting.svelte
 - @Pagination.svelte
 - @QuickAddEntityModal.svelte
 - @RestoreProgressPanel.svelte
@@ -133,7 +156,7 @@ The plan must be structural and high-level—**no code snippets or pseudocode**�
        3. Dual persistence across both @InitialSetupView.svelte and @SettingsView.svelte via `saveSettings`.
        4. Consistency across both import stages: scanning precheck (`precheck.rs`) and background executor (`executor.rs`).
     - **British English Spelling Invariant:**
-      - All user-facing copy, documentation (`docs/User-Facing-Guidance/`), in-app help (`@HelpView.svelte`), UI labels, tooltips, modals, notifications, and error messages must strictly use British English spelling (`colour`, `behaviour`, `optimise`, `recognise`, `normalise`, `licence` as noun).
+      - All user-facing copy, documentation (`docs/User-Facing-Guidance/`), in-app help (@HelpView.svelte), UI labels, tooltips, page tips (`frontend/src/lib/data/pageTips.ts`), modals, notifications, and error messages must strictly use British English spelling (`colour`, `behaviour`, `optimise`, `recognise`, `normalise`, `licence` as noun).
     - **Clickable In-App Navigation Links Invariant:**
       - Desktop application users have no browser address/URL bar. Never display raw URL hash strings or instruct users to type paths.
       - Any in-app route reference in documentation (`docs/User-Facing-Guidance/`) or in-app help (@HelpView.svelte) must be a clickable markdown link using the Svelte hash route (e.g. `[Admin → About](#/about)`, `[Admin → Settings](#/admin/system/settings)`).
@@ -145,6 +168,7 @@ The plan must be structural and high-level—**no code snippets or pseudocode**�
      - *Backend or full-stack changes:* Specify targeted `cargo test <module>` or `cargo test`, plus Vitest if frontend files are modified.
      - *Documentation-only changes:* Specify markdown link/routing verification; omit `cargo test`. Never run `cargo test` if zero Rust source files, Cargo configurations, or embedded assets are touched.
    - **Mandatory Playwright E2E Coverage:** For any UI changes, interactive workflows, modal behavior, button states (e.g. enabled, disabled, busy), or navigation changes, explicitly specify the Playwright E2E test file (`tests/e2e/*.spec.ts`) and test scenario to add or update.
-5. **Documentation Updates Plan:**
+5. **Documentation & Page Tips Updates Plan:**
    - Explicitly identify the user-facing guidance documents (`docs/User-Facing-Guidance/*.md`) and the section(s) in @HelpView.svelte to update, along with corresponding assertions in `HelpView.test.ts`. Updates must follow the User Documentation Standard (Minimalism): state which user task changes and how its steps change.
-   - If no user task changes, state "No user task change — no user documentation update" and identify the developer documentation (`docs/Specs/`, ADRs, `docs/Help for Developers/`) to update instead, if any.
+   - Explicitly audit `frontend/src/lib/data/pageTips.ts`: list any new `PageTipGroup`/route mappings or tips to add, existing tips to amend or remove (noting whether any tip ID version bumps from `.v1` to `.v2` and whether `editOnly`/`readOnly` applies), and updates to `PageTipBanner.test.ts`.
+   - If no user task or page tips change, state "No user task or page tip change — no user documentation update" and identify the developer documentation (`docs/Specs/`, ADRs, `docs/Help for Developers/`) to update instead, if any.

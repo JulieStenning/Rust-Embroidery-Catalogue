@@ -24,7 +24,7 @@ Any system setting or configuration influencing file discovery, scanning, master
 - **Pipeline Consistency:** Verify that both the pre-import scan (`precheck.rs`) and the bulk import executor (`executor.rs`) query and apply the setting consistently.
 
 ### 3. British English Spelling Invariant
-All user-facing copy, documentation (`docs/User-Facing-Guidance/`), in-app help (`@HelpView.svelte`), UI labels, tooltips, modals, notifications, and error messages must strictly use **British English** spelling:
+All user-facing copy, documentation (`docs/User-Facing-Guidance/`), in-app help (@HelpView.svelte), UI labels, tooltips, page tips (`frontend/src/lib/data/pageTips.ts`), modals, notifications, and error messages must strictly use **British English** spelling:
 - **-our Endings:** `colour`, `behaviour`, `neighbour`, `flavour`.
 - **-ise / -isation Suffixes:** `optimise`, `recognise`, `normalise`, `customise`, `initialise`, `categorise`, `optimisation`, `synchronisation`.
 - **Noun/Verb Distinctions & Double Consonants:** `licence` (noun), `license` (verb), `catalogue`, `dialogue`, `cancelling`, `cancelled`, `traveller`.
@@ -45,6 +45,14 @@ Desktop application users have no browser address/URL bar to view or type routes
 - **Cooperative Background Yielding:** Any background operation performing SQLite writes (compaction, backfill, migration) must yield between small batches ($\le 256$ pages or $\le 100$ items) with a brief pause (`tokio::time::sleep`) to allow foreground user queries on the pool to acquire write locks.
 - **Uniform Pool PRAGMA Enforcement:** All connection pools must enforce `busy_timeout = 30000`, `foreign_keys = ON`, `journal_mode = WAL`, and `synchronous = NORMAL` on every connection via `SqliteConnectOptions` or `after_connect`, preventing `(code: 5) database is locked` errors during concurrent access.
 
+### 7. Contextual Page Tips Invariant
+Every feature, route, workflow, or UI behaviour change must be audited against the central page tips registry (`frontend/src/lib/data/pageTips.ts`, rendered by @PageTipBanner.svelte):
+- **New pages or tabs:** Register a `PageTipGroup` in `PAGE_TIPS_REGISTRY`, map the route in `resolvePageTipKey(route)`, link `helpSection` to the relevant @HelpView.svelte section, and add route assertions in `PageTipBanner.test.ts`.
+- **New functionality on existing pages:** Add a concise tip (or update an existing one) for non-obvious features, shortcuts, or workflows.
+- **Changes to existing functionality:** Audit all tips on affected pages and amend or remove any tip whose wording, control labels, or behaviour has changed.
+- **Versioned IDs & window modes:** Bump tip ID versions (e.g. `.v1` → `.v2`) on material behaviour changes so existing users see the updated tip without resetting other dismissed tips; keep IDs unchanged for minor wording fixes. Use `editOnly: true` / `readOnly: true` when Main and Read-Only windows differ.
+- **Copy standard:** Concise, actionable British English using exact on-screen labels.
+
 ## Structural Implementation Plan Sections
 
 A pre-execution plan must strictly contain:
@@ -52,5 +60,5 @@ A pre-execution plan must strictly contain:
 2. **Boundary & IPC Contracts:** Tauri v2 commands, camelCase keys for JS invocations, and matching Rust/TypeScript types.
 3. **Specification & Safety Constraints:** Read-only original designs invariant, SQLite schema checks, tag invariants, and import-relevant setting invariants.
 4. **Step-by-Step Execution Sequence & Test Plan:** Sequenced execution steps, unit tests (`cargo test`, Vitest), and mandatory Playwright E2E test file (`tests/e2e/*.spec.ts`). Plans must right-size testing to the affected subsystem: never include `cargo test` when changes are confined to frontend files or documentation; only include `cargo test` when Rust source files (`src/**/*.rs`), Cargo manifests, or embedded compiler assets are modified.
-5. **Documentation Updates Plan:** Updates to `@HelpView.svelte`, `HelpView.test.ts`, and `docs/User-Facing-Guidance/`.
+5. **Documentation & Page Tips Updates Plan:** Updates to @HelpView.svelte, `HelpView.test.ts`, `docs/User-Facing-Guidance/`, `frontend/src/lib/data/pageTips.ts` (new, amended, or removed tips and any tip ID version bumps), and `PageTipBanner.test.ts`.
 
