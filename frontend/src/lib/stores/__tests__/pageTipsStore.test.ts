@@ -29,8 +29,8 @@ describe("pageTipsStore", () => {
     const readOnlyTips = getVisibleTipsForPage(state, "browse", true);
 
     expect(mainTips.map((t) => t.id)).toEqual([
-      "browse.bulk_actions.v1",
-      "browse.search_and_verification.v1",
+      "browse.bulk_actions.v2",
+      "browse.search_and_verification.v2",
       "browse.additional_filters.v1",
       "browse.sort_and_page_size.v1",
       "browse.single_click_tag.v1",
@@ -39,7 +39,7 @@ describe("pageTipsStore", () => {
       "browse.readonly_window.v1",
     ]);
     expect(readOnlyTips.map((t) => t.id)).toEqual([
-      "browse.search_and_verification.v1",
+      "browse.search_and_verification.v2",
       "browse.additional_filters.v1",
       "browse.sort_and_page_size.v1",
       "browse.readonly_click.v1",
@@ -53,8 +53,8 @@ describe("pageTipsStore", () => {
 
     let state = get(pageTipsStore);
     expect(getVisibleTipsForPage(state, "browse", false).map((t) => t.id)).toEqual([
-      "browse.bulk_actions.v1",
-      "browse.search_and_verification.v1",
+      "browse.bulk_actions.v2",
+      "browse.search_and_verification.v2",
       "browse.additional_filters.v1",
       "browse.sort_and_page_size.v1",
       "browse.multi_select.v1",

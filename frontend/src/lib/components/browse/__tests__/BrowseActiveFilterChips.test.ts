@@ -30,6 +30,7 @@ function createDefaultFilters(overrides: Partial<BrowseFilterState> = {}): Brows
     stitched: "",
     unverifiedOnly: false,
     verificationStatus: "all",
+    archiveStatus: "active",
     imageTagVerification: "all",
     stitchingTagVerification: "all",
     needsAttention: "off",

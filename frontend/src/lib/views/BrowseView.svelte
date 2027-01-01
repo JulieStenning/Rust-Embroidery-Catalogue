@@ -17,6 +17,7 @@
     listSources,
     listHoops,
     bulkVerifyDesigns,
+    bulkSetDesignsArchived,
     bulkAddDesignsToProject,
     bulkSetTagsForDesigns,
   } from "../api/commandAdapter";
@@ -200,6 +201,7 @@
     stitched: "",
     unverifiedOnly: false,
     verificationStatus: "all",
+    archiveStatus: "active",
     imageTagVerification: "all",
     stitchingTagVerification: "all",
     needsAttention: "off",
@@ -232,6 +234,7 @@
       browseFilters.stitched === "" &&
       !browseFilters.unverifiedOnly &&
       (browseFilters.verificationStatus === "all" || !browseFilters.verificationStatus) &&
+      (browseFilters.archiveStatus === "active" || !browseFilters.archiveStatus) &&
       (browseFilters.imageTagVerification === "all" || !browseFilters.imageTagVerification) &&
       (browseFilters.stitchingTagVerification === "all" ||
         !browseFilters.stitchingTagVerification) &&
@@ -454,6 +457,7 @@
       hoop: String(item.hoop || ""),
       rating: item.rating == null ? null : Number(item.rating),
       isStitched: Boolean(item.is_stitched),
+      isArchived: Boolean(item.is_archived),
       imageTagsVerified: Boolean(item.image_tags_verified),
       stitchingTagsVerified: Boolean(item.stitching_tags_verified),
       masterFilepath: item.master_filepath ?? null,
@@ -691,6 +695,7 @@
           browseFilters.verificationStatus && browseFilters.verificationStatus !== "all"
             ? browseFilters.verificationStatus
             : undefined,
+        archive_status: browseFilters.archiveStatus || "active",
         page: browseCurrentPage,
         page_size: browsePageSize,
         sort_by: browseFilters.sortBy,
@@ -1442,6 +1447,50 @@
     }
   }
 
+  let canBulkArchive = $derived(
+    browseFilters.archiveStatus === "active" ||
+      browseItems.some((item) => browseSelectedIds.has(item.id) && !item.isArchived)
+  );
+  let canBulkUnarchive = $derived(
+    browseFilters.archiveStatus === "archived" ||
+      browseItems.some((item) => browseSelectedIds.has(item.id) && Boolean(item.isArchived))
+  );
+
+  /** @param {boolean} archived */
+  async function runBulkArchive(archived) {
+    if (browseSelectedIds.size === 0) return;
+
+    browseLoading = true;
+    beginBusy(archived ? "Archiving designs" : "Unarchiving designs");
+    try {
+      const result = await bulkSetDesignsArchived(Array.from(browseSelectedIds), archived);
+      if (result?.persisted) {
+        const count = result.updated_count ?? 0;
+        const noun = count === 1 ? "design" : "designs";
+        addToast(
+          archived ? `${count} ${noun} archived.` : `${count} ${noun} unarchived.`,
+          "success"
+        );
+        browseSelectedIds = new SvelteSet();
+        lastSelectedAnchorId = null;
+        browseSessionStore.markOtherTabsDirty();
+        await loadBrowseItems(true, true);
+        notifyCatalogueMutated().catch(() => {});
+      } else {
+        addToast(
+          result?.error ||
+            (archived ? "Could not archive designs." : "Could not unarchive designs."),
+          "error"
+        );
+      }
+    } catch (e) {
+      addToast(`${archived ? "Archive" : "Unarchive"} failed: ${e}`, "error");
+    } finally {
+      browseLoading = false;
+      endBusy();
+    }
+  }
+
   function openBrowseDeleteConfirm() {
     if (browseSelectedIds.size === 0) return;
     browseDeleteConfirmOpen = true;
@@ -2001,6 +2050,10 @@
     onCloseBulkProjectModal={closeBulkProjectModal}
     onToggleBulkProjectSelection={toggleBrowseBulkProjectSelection}
     onAddSelectedToProject={addSelectedToProject}
+    {canBulkArchive}
+    {canBulkUnarchive}
+    onRunBulkArchive={() => runBulkArchive(true)}
+    onRunBulkUnarchive={() => runBulkArchive(false)}
     onOpenBrowseDeleteConfirm={openBrowseDeleteConfirm}
     onClearBrowseSelection={clearBrowseSelection}
   />

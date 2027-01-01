@@ -26,7 +26,8 @@ Removing designs or deleting a project never deletes the underlying design files
 
 1. Open [Projects](#/projects) and click a project card.
 2. To remove a design from the project, click **Remove** beneath its card. The design is detached from the project; its catalogue entry and files remain unchanged.
-3. To edit the project title or notes, update the text fields and click **Save**.
+3. Archived designs belonging to a project remain visible inside the project and show an **Archived** badge.
+4. To edit the project title or notes, update the text fields and click **Save**.
 
 ---
 

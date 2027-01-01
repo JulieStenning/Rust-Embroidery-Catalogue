@@ -29,10 +29,10 @@ Click **Additional Filters** to expand the filter panel:
 3. **Hoop size & Dimensions**:
    - Choose a specific machine hoop frame.
    - Enter **Min** or **Max** dimensions in millimetres (e.g. Max Height = `80` matches designs up to 80 mm).
-4. **Verification & Status**:
-   - Filter by **Verified only** or **Unverified only**.
-   - Filter by **Stitched** or **Not Stitched**.
-   - Filter by star rating (1★ to 5★).
+4. **Verification, Archived & Status**:
+   - Use the **Verification** dropdown at the top to filter by **All**, **Unverified only**, **Verified only**, or **Partially verified**.
+   - Use the **Archived** dropdown next to it to switch between **Active only** (default, hides archived designs), **Archived only**, and **All**. Archived cards show an **Archived** badge next to the verification indicator.
+   - In **Additional Filters**, filter by **Stitched** or **Not Stitched**, or by star rating (1★ to 5★).
 
 Active filter criteria appear as chips beneath the search box. Click the **✕** on any chip to remove it, or click **Clear all** to reset all filters.
 

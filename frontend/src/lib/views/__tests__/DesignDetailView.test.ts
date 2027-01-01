@@ -16,6 +16,7 @@ const adapterMocks = vi.hoisted(() => ({
   updateDesignMetadata: vi.fn(),
   setDesignRating: vi.fn(),
   setDesignStitched: vi.fn(),
+  setDesignArchived: vi.fn(),
   setDesignVerification: vi.fn(),
   setDesignTags: vi.fn(),
   removeDesignTag: vi.fn(),
@@ -154,6 +155,13 @@ describe("DesignDetailView", () => {
       persisted: true,
       design_id: 42,
       message: "Stitched state updated.",
+    });
+    adapterMocks.setDesignArchived.mockResolvedValue({
+      source: "rust",
+      persisted: true,
+      design_id: 42,
+      is_archived: true,
+      message: "Design archived.",
     });
     adapterMocks.setDesignVerification.mockResolvedValue({
       source: "rust",
@@ -1981,6 +1989,42 @@ describe("DesignDetailView", () => {
           "No matching stitch files found in 'Flowers' for unlinked master designs.",
           "info"
         );
+      });
+    });
+  });
+
+  describe("design archiving", () => {
+    it("renders Archived badge and unarchive button for archived designs and toggles archive status", async () => {
+      adapterMocks.getDesignDetail.mockResolvedValue(
+        detailResponse({
+          id: 42,
+          filename: "vintage.pes",
+          isArchived: true,
+        })
+      );
+      adapterMocks.setDesignArchived.mockResolvedValue({
+        source: "rust",
+        persisted: true,
+        design_id: 42,
+        is_archived: false,
+        message: "Design unarchived.",
+      });
+
+      renderDetail();
+
+      await waitFor(() => {
+        expect(screen.getByTestId("detail-archived-badge")).toHaveTextContent("Archived");
+      });
+
+      const archiveBtn = screen.getByTestId("detail-archive-btn");
+      expect(archiveBtn).toHaveTextContent("Unarchive design");
+
+      const user = userEvent.setup();
+      await user.click(archiveBtn);
+
+      await waitFor(() => {
+        expect(adapterMocks.setDesignArchived).toHaveBeenCalledWith(42, false);
+        expect(toastMock.addToast).toHaveBeenCalledWith("Design unarchived.", "success");
       });
     });
   });

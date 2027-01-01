@@ -41,6 +41,7 @@ pub struct ProjectDesignCard {
     pub designer_name: Option<String>,
     pub has_image: bool,
     pub image_data_url: Option<String>,
+    pub is_archived: bool,
 }
 
 #[derive(Debug, Clone, FromRow)]
@@ -51,6 +52,7 @@ pub struct ProjectDesignCardRow {
     pub has_image: bool,
     pub image_data: Option<Vec<u8>>,
     pub image_type: Option<String>,
+    pub is_archived: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -86,6 +88,7 @@ pub struct ProjectPrintDesign {
     pub designer_name: Option<String>,
     pub rating: Option<i64>,
     pub is_stitched: bool,
+    pub is_archived: bool,
     pub notes: Option<String>,
 }
 
@@ -104,6 +107,7 @@ pub struct ProjectPrintDesignRow {
     pub designer_name: Option<String>,
     pub rating: Option<i64>,
     pub is_stitched: bool,
+    pub is_archived: bool,
     pub notes: Option<String>,
 }
 
@@ -285,7 +289,8 @@ pub async fn get_project_detail(
 			des.name AS designer_name,
 			CASE WHEN d.image_data IS NOT NULL AND length(d.image_data) > 0 THEN 1 ELSE 0 END AS has_image,
 			d.image_data AS image_data,
-			d.image_type AS image_type
+			d.image_type AS image_type,
+			COALESCE(d.is_archived, 0) AS is_archived
 		FROM project_designs pd
 		INNER JOIN designs d ON d.id = pd.design_id
 		LEFT JOIN designers des ON des.id = d.designer_id
@@ -306,6 +311,7 @@ pub async fn get_project_detail(
             designer_name: row.designer_name,
             has_image: row.has_image,
             image_data_url: build_data_url(row.image_data, row.image_type.as_deref()),
+            is_archived: row.is_archived,
         })
         .collect();
 
@@ -409,6 +415,7 @@ pub async fn get_project_print_view(
 			des.name AS designer_name,
 			d.rating AS rating,
 			d.is_stitched AS is_stitched,
+			COALESCE(d.is_archived, 0) AS is_archived,
 			d.notes AS notes
 		FROM project_designs pd
 		INNER JOIN designs d ON d.id = pd.design_id
@@ -438,6 +445,7 @@ pub async fn get_project_print_view(
             designer_name: row.designer_name,
             rating: row.rating,
             is_stitched: row.is_stitched,
+            is_archived: row.is_archived,
             notes: normalize_optional_text(&row.notes),
         })
         .collect();

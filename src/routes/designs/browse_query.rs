@@ -101,6 +101,9 @@ pub struct GetDesignsPayload {
     pub search_folder_name: Option<bool>,
     pub unverified_only: Option<bool>,
     pub verification_status: Option<String>,
+    /// Archive visibility filter: `"active"` (default, hides archived),
+    /// `"archived"` (archived only), or `"all"` (both active and archived).
+    pub archive_status: Option<String>,
     pub additional_filters: Option<BrowseAdditionalFiltersPayload>,
     pub page: Option<i64>,
     pub page_size: Option<i64>,
@@ -212,6 +215,24 @@ pub(crate) fn push_browse_filters(
             // "untick all -> no matching results" behaviour.
             push_where_clause(query_builder, &mut has_where);
             query_builder.push("0 = 1");
+        }
+    }
+
+    match payload
+        .archive_status
+        .as_deref()
+        .map(str::trim)
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("all") => {}
+        Some("archived") => {
+            push_where_clause(query_builder, &mut has_where);
+            query_builder.push("COALESCE(d.is_archived, 0) = 1");
+        }
+        _ => {
+            push_where_clause(query_builder, &mut has_where);
+            query_builder.push("COALESCE(d.is_archived, 0) = 0");
         }
     }
 

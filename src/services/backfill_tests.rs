@@ -18,7 +18,7 @@ async fn make_test_pool() -> SqlitePool {
     for sql in [
         "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, description TEXT)",
         "CREATE TABLE tags (id INTEGER PRIMARY KEY, description TEXT NOT NULL, tag_group TEXT)",
-        "CREATE TABLE designs (id INTEGER PRIMARY KEY, filename TEXT NOT NULL, filepath TEXT NOT NULL, image_data BLOB, image_type TEXT, width_mm INTEGER, height_mm INTEGER, hoop_id INTEGER, stitch_count INTEGER, color_count INTEGER, color_change_count INTEGER, image_tags_verified INTEGER NOT NULL DEFAULT 0, stitching_tags_verified INTEGER NOT NULL DEFAULT 0, vision_ai_analyzed INTEGER NOT NULL DEFAULT 0, vision_ai_matched INTEGER NOT NULL DEFAULT 0, date_updated TEXT, preview_error TEXT)",
+        "CREATE TABLE designs (id INTEGER PRIMARY KEY, filename TEXT NOT NULL, filepath TEXT NOT NULL, image_data BLOB, image_type TEXT, width_mm INTEGER, height_mm INTEGER, hoop_id INTEGER, stitch_count INTEGER, color_count INTEGER, color_change_count INTEGER, image_tags_verified INTEGER NOT NULL DEFAULT 0, stitching_tags_verified INTEGER NOT NULL DEFAULT 0, vision_ai_analyzed INTEGER NOT NULL DEFAULT 0, vision_ai_matched INTEGER NOT NULL DEFAULT 0, date_updated TEXT, preview_error TEXT, is_archived INTEGER NOT NULL DEFAULT 0)",
         "CREATE TABLE design_tags (design_id INTEGER NOT NULL, tag_id INTEGER NOT NULL, PRIMARY KEY(design_id, tag_id))",
         "CREATE TABLE hoops (id INTEGER PRIMARY KEY, name TEXT NOT NULL, max_width_mm REAL NOT NULL, max_height_mm REAL NOT NULL)",
     ] {
@@ -86,6 +86,7 @@ async fn run_unified_backfill_tag_untagged_skips_tagged_designs() {
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -147,6 +148,7 @@ async fn run_unified_backfill_retag_all_processes_all_designs_beyond_batch_size(
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -192,6 +194,7 @@ async fn run_unified_backfill_streams_progress_events() {
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
         None,
@@ -264,6 +267,7 @@ async fn run_unified_backfill_retag_all_respects_workers_concurrency() {
             workers: Some(4),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -651,7 +655,7 @@ async fn select_tagging_untagged_excludes_designs_with_image_tags() {
     let pool = make_test_pool().await;
     seed_basic(&pool).await; // design 2 has an image tag
 
-    let ids = select_tagging_design_ids(&pool, "tag_untagged", 100, 0, false, &[], true)
+    let ids = select_tagging_design_ids(&pool, "tag_untagged", 100, 0, false, &[], true, false)
         .await
         .unwrap();
     assert!(ids.contains(&1));
@@ -664,7 +668,7 @@ async fn select_tagging_retag_all_includes_all() {
     let pool = make_test_pool().await;
     seed_basic(&pool).await;
 
-    let ids = select_tagging_design_ids(&pool, "retag_all", 100, 0, false, &[], true)
+    let ids = select_tagging_design_ids(&pool, "retag_all", 100, 0, false, &[], true, false)
         .await
         .unwrap();
     assert_eq!(ids.len(), 3);
@@ -675,9 +679,18 @@ async fn select_tagging_retag_all_unverified_includes_only_unverified() {
     let pool = make_test_pool().await;
     seed_basic(&pool).await; // design 2 has tags_checked=1, 1 and 3 have 0
 
-    let ids = select_tagging_design_ids(&pool, "retag_all_unverified", 100, 0, false, &[], true)
-        .await
-        .unwrap();
+    let ids = select_tagging_design_ids(
+        &pool,
+        "retag_all_unverified",
+        100,
+        0,
+        false,
+        &[],
+        true,
+        false,
+    )
+    .await
+    .unwrap();
     assert!(ids.contains(&1));
     assert!(ids.contains(&3));
     assert!(!ids.contains(&2));
@@ -688,7 +701,7 @@ async fn select_tagging_respects_limit() {
     let pool = make_test_pool().await;
     seed_basic(&pool).await;
 
-    let ids = select_tagging_design_ids(&pool, "tag_untagged", 1, 0, false, &[], true)
+    let ids = select_tagging_design_ids(&pool, "tag_untagged", 1, 0, false, &[], true, false)
         .await
         .unwrap();
     assert!(ids.len() <= 1);
@@ -808,7 +821,7 @@ async fn count_tagging_candidates_returns_total_unverified_verified_breakdown() 
     seed_basic(&pool).await; // 1: untagged+unverified, 2: tagged+verified, 3: untagged+unverified
 
     // tag_untagged -> designs with no image-group tags: 1 and 3 (both unverified).
-    let untagged = count_tagging_candidates(&pool, "tag_untagged", &[], true)
+    let untagged = count_tagging_candidates(&pool, "tag_untagged", &[], true, false)
         .await
         .unwrap();
     assert_eq!(untagged.total_count, 2);
@@ -816,7 +829,7 @@ async fn count_tagging_candidates_returns_total_unverified_verified_breakdown() 
     assert_eq!(untagged.verified_count, 0);
 
     // retag_all_unverified -> image_tags_verified = 0: designs 1 and 3.
-    let unverified = count_tagging_candidates(&pool, "retag_all_unverified", &[], true)
+    let unverified = count_tagging_candidates(&pool, "retag_all_unverified", &[], true, false)
         .await
         .unwrap();
     assert_eq!(unverified.total_count, 2);
@@ -824,7 +837,7 @@ async fn count_tagging_candidates_returns_total_unverified_verified_breakdown() 
     assert_eq!(unverified.verified_count, 0);
 
     // retag_all -> every design: total 3, one of which is verified (design 2).
-    let all = count_tagging_candidates(&pool, "retag_all", &[], true)
+    let all = count_tagging_candidates(&pool, "retag_all", &[], true, false)
         .await
         .unwrap();
     assert_eq!(all.total_count, 3);
@@ -832,29 +845,39 @@ async fn count_tagging_candidates_returns_total_unverified_verified_breakdown() 
     assert_eq!(all.verified_count, 1);
 
     // The pager's total (exclude_verified=false) matches total_count for each scope.
-    let untagged_ids = select_tagging_design_ids(&pool, "tag_untagged", 100, 0, false, &[], true)
-        .await
-        .unwrap();
-    assert_eq!(untagged.total_count as usize, untagged_ids.len());
-    let unverified_ids =
-        select_tagging_design_ids(&pool, "retag_all_unverified", 100, 0, false, &[], true)
+    let untagged_ids =
+        select_tagging_design_ids(&pool, "tag_untagged", 100, 0, false, &[], true, false)
             .await
             .unwrap();
+    assert_eq!(untagged.total_count as usize, untagged_ids.len());
+    let unverified_ids = select_tagging_design_ids(
+        &pool,
+        "retag_all_unverified",
+        100,
+        0,
+        false,
+        &[],
+        true,
+        false,
+    )
+    .await
+    .unwrap();
     assert_eq!(unverified.total_count as usize, unverified_ids.len());
-    let all_ids = select_tagging_design_ids(&pool, "retag_all", 100, 0, false, &[], true)
+    let all_ids = select_tagging_design_ids(&pool, "retag_all", 100, 0, false, &[], true, false)
         .await
         .unwrap();
     assert_eq!(all.total_count as usize, all_ids.len());
 
     // Excluding verified designs filters the pager down to unverified_count.
-    let all_excluding = select_tagging_design_ids(&pool, "retag_all", 100, 0, true, &[], true)
-        .await
-        .unwrap();
+    let all_excluding =
+        select_tagging_design_ids(&pool, "retag_all", 100, 0, true, &[], true, false)
+            .await
+            .unwrap();
     assert_eq!(all.unverified_count as usize, all_excluding.len());
     assert!(!all_excluding.contains(&2));
 
     // An unknown action normalizes to tag_untagged, matching the pager.
-    let unknown = count_tagging_candidates(&pool, "bogus", &[], true)
+    let unknown = count_tagging_candidates(&pool, "bogus", &[], true, false)
         .await
         .unwrap();
     assert_eq!(unknown.total_count, untagged.total_count);
@@ -875,17 +898,20 @@ async fn per_mode_ai_scope_counts_and_pager_parity() {
         .unwrap();
 
     // Gemini Vision scopes.
-    let vision_not = count_tagging_candidates(&pool, "retag_all_vision_not_analyzed", &[], true)
-        .await
-        .unwrap();
+    let vision_not =
+        count_tagging_candidates(&pool, "retag_all_vision_not_analyzed", &[], true, false)
+            .await
+            .unwrap();
     assert_eq!(vision_not.total_count, 1); // only design 3 is vision-not-analyzed
-    let vision_no_match = count_tagging_candidates(&pool, "retag_all_vision_no_match", &[], true)
-        .await
-        .unwrap();
+    let vision_no_match =
+        count_tagging_candidates(&pool, "retag_all_vision_no_match", &[], true, false)
+            .await
+            .unwrap();
     assert_eq!(vision_no_match.total_count, 1); // design 2
-    let vision_analyzed = count_tagging_candidates(&pool, "retag_all_vision_analyzed", &[], true)
-        .await
-        .unwrap();
+    let vision_analyzed =
+        count_tagging_candidates(&pool, "retag_all_vision_analyzed", &[], true, false)
+            .await
+            .unwrap();
     assert_eq!(vision_analyzed.total_count, 2); // designs 1 and 2
 
     // Pager parity: each scope's total (exclude_verified=false) matches the pager.
@@ -894,7 +920,7 @@ async fn per_mode_ai_scope_counts_and_pager_parity() {
         ("retag_all_vision_no_match", 1),
         ("retag_all_vision_analyzed", 2),
     ] {
-        let ids = select_tagging_design_ids(&pool, action, 100, 0, false, &[], true)
+        let ids = select_tagging_design_ids(&pool, action, 100, 0, false, &[], true, false)
             .await
             .unwrap();
         assert_eq!(expected, ids.len(), "pager mismatch for {action}");
@@ -990,6 +1016,7 @@ async fn folder_scope_filters_candidates_recursively_and_direct_only() {
         false,
         std::slice::from_ref(&scope),
         true,
+        false,
     )
     .await
     .unwrap();
@@ -1008,6 +1035,7 @@ async fn folder_scope_filters_candidates_recursively_and_direct_only() {
         false,
         std::slice::from_ref(&scope),
         false,
+        false,
     )
     .await
     .unwrap();
@@ -1017,14 +1045,25 @@ async fn folder_scope_filters_candidates_recursively_and_direct_only() {
     assert!(!direct.contains(&2));
 
     // Counts align with the candidate set.
-    let counts = count_tagging_candidates(&pool, "retag_all", std::slice::from_ref(&scope), true)
-        .await
-        .unwrap();
+    let counts = count_tagging_candidates(
+        &pool,
+        "retag_all",
+        std::slice::from_ref(&scope),
+        true,
+        false,
+    )
+    .await
+    .unwrap();
     assert_eq!(counts.total_count, 4);
-    let counts_direct =
-        count_tagging_candidates(&pool, "retag_all", std::slice::from_ref(&scope), false)
-            .await
-            .unwrap();
+    let counts_direct = count_tagging_candidates(
+        &pool,
+        "retag_all",
+        std::slice::from_ref(&scope),
+        false,
+        false,
+    )
+    .await
+    .unwrap();
     assert_eq!(counts_direct.total_count, 3);
 }
 
@@ -1069,13 +1108,14 @@ async fn multiple_folder_scopes_union_candidates() {
 
     // Recursive union: Flowers (1, 2) + Animals (3) = 3; the root-level r.pes (4)
     // and overlapping ancestors are NOT double counted.
-    let recursive = count_tagging_candidates(&pool, "retag_all", &scopes, true)
+    let recursive = count_tagging_candidates(&pool, "retag_all", &scopes, true, false)
         .await
         .unwrap();
     assert_eq!(recursive.total_count, 3);
-    let recursive_ids = select_tagging_design_ids(&pool, "retag_all", 100, 0, false, &scopes, true)
-        .await
-        .unwrap();
+    let recursive_ids =
+        select_tagging_design_ids(&pool, "retag_all", 100, 0, false, &scopes, true, false)
+            .await
+            .unwrap();
     assert_eq!(recursive_ids.len(), 3);
     assert!(recursive_ids.contains(&1));
     assert!(recursive_ids.contains(&2));
@@ -1083,13 +1123,14 @@ async fn multiple_folder_scopes_union_candidates() {
     assert!(!recursive_ids.contains(&4));
 
     // Direct-only union: Flowers/a (1) + Animals/c (3) = 2 (nested b.pes excluded).
-    let direct = count_tagging_candidates(&pool, "retag_all", &scopes, false)
+    let direct = count_tagging_candidates(&pool, "retag_all", &scopes, false, false)
         .await
         .unwrap();
     assert_eq!(direct.total_count, 2);
-    let direct_ids = select_tagging_design_ids(&pool, "retag_all", 100, 0, false, &scopes, false)
-        .await
-        .unwrap();
+    let direct_ids =
+        select_tagging_design_ids(&pool, "retag_all", 100, 0, false, &scopes, false, false)
+            .await
+            .unwrap();
     assert_eq!(direct_ids.len(), 2);
     assert!(direct_ids.contains(&1));
     assert!(direct_ids.contains(&3));
@@ -1126,6 +1167,7 @@ async fn root_folder_scope_with_subfolders_matches_whole_library() {
         "retag_all",
         &[root_scope.clone(), flowers.clone()],
         true,
+        false,
     )
     .await
     .unwrap();
@@ -1221,7 +1263,7 @@ async fn clear_stitching_unverified_removes_tags_from_unverified() {
         .await
         .unwrap();
 
-    let cleared = clear_stitching_tags(&pool, "unverified", false)
+    let cleared = clear_stitching_tags(&pool, "unverified", false, false)
         .await
         .unwrap();
     assert_eq!(cleared, vec![1]);
@@ -1244,7 +1286,7 @@ async fn clear_stitching_unverified_leaves_verified_alone() {
         .await
         .unwrap();
 
-    let cleared = clear_stitching_tags(&pool, "unverified", false)
+    let cleared = clear_stitching_tags(&pool, "unverified", false, false)
         .await
         .unwrap();
     assert!(cleared.is_empty());
@@ -1278,7 +1320,9 @@ async fn clear_stitching_all_removes_tags_from_every_design() {
         .await
         .unwrap();
 
-    let cleared = clear_stitching_tags(&pool, "all", false).await.unwrap();
+    let cleared = clear_stitching_tags(&pool, "all", false, false)
+        .await
+        .unwrap();
     assert_eq!(cleared.len(), 2);
     assert!(cleared.contains(&1));
     assert!(cleared.contains(&2));
@@ -1325,7 +1369,7 @@ async fn clear_stitching_missing_previews_only_clears_only_missing_previews() {
         .unwrap();
 
     // Clear stitching with missing_previews_only = true
-    let cleared = clear_stitching_tags(&pool, "unverified", true)
+    let cleared = clear_stitching_tags(&pool, "unverified", true, false)
         .await
         .unwrap();
     assert_eq!(cleared, vec![3]);
@@ -1360,7 +1404,9 @@ async fn clear_stitching_unknown_mode_falls_back_to_unverified() {
     // The caller (run_unified_backfill) only invokes clear_stitching_tags
     // for "unverified" or "all". An unknown mode is treated conservatively
     // like "unverified": it clears from unverified designs only.
-    let cleared = clear_stitching_tags(&pool, "unknown", false).await.unwrap();
+    let cleared = clear_stitching_tags(&pool, "unknown", false, false)
+        .await
+        .unwrap();
     assert_eq!(cleared, vec![1]);
 
     let count: i64 =
@@ -1387,7 +1433,7 @@ async fn select_stitching_candidates_excludes_designs_with_stitching_tags() {
         .await
         .unwrap();
 
-    let candidates = select_stitching_candidates(&pool, 100, 0, false)
+    let candidates = select_stitching_candidates(&pool, 100, 0, false, false)
         .await
         .unwrap();
     let ids: Vec<i64> = candidates.iter().map(|c| c.id).collect();
@@ -1407,7 +1453,7 @@ async fn select_stitching_candidates_missing_previews_only_filters_image_data() 
         .unwrap();
     // design 2 and 3 have image_data NULL
 
-    let candidates = select_stitching_candidates(&pool, 100, 0, true)
+    let candidates = select_stitching_candidates(&pool, 100, 0, true, false)
         .await
         .unwrap();
     let ids: Vec<i64> = candidates.iter().map(|c| c.id).collect();
@@ -1631,7 +1677,7 @@ async fn select_image_candidates_normal_picks_designs_with_null_image() {
     seed_design_with_image(&pool, 1, Some(b"fake_png"), Some("2d")).await;
     seed_design_with_image(&pool, 2, None, None).await;
 
-    let ids = select_image_candidates(&pool, false, 100, 0, None)
+    let ids = select_image_candidates(&pool, false, 100, 0, None, false)
         .await
         .unwrap();
     assert_eq!(ids, vec![2]);
@@ -1643,7 +1689,7 @@ async fn select_image_candidates_redo_includes_all() {
     seed_design_with_image(&pool, 1, Some(b"fake_png"), Some("2d")).await;
     seed_design_with_image(&pool, 2, None, None).await;
 
-    let ids = select_image_candidates(&pool, true, 100, 0, None)
+    let ids = select_image_candidates(&pool, true, 100, 0, None, false)
         .await
         .unwrap();
     assert_eq!(ids.len(), 2);
@@ -1658,7 +1704,7 @@ async fn select_color_count_candidates_picks_designs_with_null_counts() {
     let pool = make_test_pool().await;
     seed_basic(&pool).await; // designs 1,2,3 with null stitch/color/color_change
 
-    let ids = select_color_count_candidates(&pool, 100, 0, None, false, false)
+    let ids = select_color_count_candidates(&pool, 100, 0, None, false, false, false)
         .await
         .unwrap();
     assert_eq!(ids.len(), 3);
@@ -1673,7 +1719,7 @@ async fn select_color_count_candidates_excludes_designs_with_all_counts() {
             .await
             .unwrap();
 
-    let ids = select_color_count_candidates(&pool, 100, 0, None, false, false)
+    let ids = select_color_count_candidates(&pool, 100, 0, None, false, false, false)
         .await
         .unwrap();
     assert!(!ids.contains(&1));
@@ -1690,7 +1736,7 @@ async fn select_hoop_dimension_candidates_picks_designs_missing_dimensions_or_ho
     let pool = make_test_pool().await;
     seed_basic(&pool).await; // designs 1,2,3 with null width/height/hoop
 
-    let ids = select_hoop_dimension_candidates(&pool, 100, 0, None, false, false)
+    let ids = select_hoop_dimension_candidates(&pool, 100, 0, None, false, false, false)
         .await
         .unwrap();
     assert_eq!(ids.len(), 3);
@@ -1705,7 +1751,7 @@ async fn select_hoop_dimension_candidates_excludes_designs_with_dimensions_and_h
         .await
         .unwrap();
 
-    let ids = select_hoop_dimension_candidates(&pool, 100, 0, None, false, false)
+    let ids = select_hoop_dimension_candidates(&pool, 100, 0, None, false, false, false)
         .await
         .unwrap();
     assert!(!ids.contains(&1));
@@ -1739,6 +1785,7 @@ fn flowers_scope() -> ScopedRun {
         }],
         include_subfolders: true,
         exclude_verified: true,
+        include_archived: false,
     }
 }
 
@@ -1750,15 +1797,16 @@ async fn select_color_count_candidates_honours_folder_scope() {
     seed_scoped_design(&pool, 3, "Other/cat.pes").await;
 
     // No scope → the whole catalogue is in scope.
-    let unscoped = select_color_count_candidates(&pool, 100, 0, None, false, false)
+    let unscoped = select_color_count_candidates(&pool, 100, 0, None, false, false, false)
         .await
         .unwrap();
     assert!(unscoped.contains(&1) && unscoped.contains(&2) && unscoped.contains(&3));
 
     // Folder scope "Flowers" (incl. subfolders) must never include Other/cat.pes.
-    let scoped = select_color_count_candidates(&pool, 100, 0, Some(&flowers_scope()), false, false)
-        .await
-        .unwrap();
+    let scoped =
+        select_color_count_candidates(&pool, 100, 0, Some(&flowers_scope()), false, false, false)
+            .await
+            .unwrap();
     assert!(scoped.contains(&1));
     assert!(scoped.contains(&2));
     assert!(
@@ -1776,7 +1824,7 @@ async fn select_image_candidates_redo_honours_folder_scope() {
 
     // redo=true selects every design in scope, so a folder scope is the only
     // discriminator.
-    let scoped = select_image_candidates(&pool, true, 100, 0, Some(&flowers_scope()))
+    let scoped = select_image_candidates(&pool, true, 100, 0, Some(&flowers_scope()), false)
         .await
         .unwrap();
     assert!(scoped.contains(&1));
@@ -2023,6 +2071,7 @@ async fn run_unified_backfill_retag_all_tags_everything() {
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -2065,6 +2114,7 @@ async fn run_unified_backfill_retag_all_unverified_skips_verified() {
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -2119,6 +2169,7 @@ async fn run_unified_backfill_stop_signal_detected_by_summary() {
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -2183,6 +2234,7 @@ async fn run_unified_backfill_stop_aborts_current_tagging_batch() {
             workers: Some(4),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
         None,
@@ -2251,6 +2303,7 @@ async fn run_unified_backfill_combined_actions() {
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -2298,6 +2351,7 @@ async fn run_unified_backfill_hoop_dimensions_action_runs() {
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -2352,6 +2406,7 @@ async fn run_unified_backfill_no_actions_enabled_processes_zero() {
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -2399,6 +2454,7 @@ async fn run_unified_backfill_stitching_clear_unverified_removes_from_unverified
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -2450,6 +2506,7 @@ async fn run_unified_backfill_stitching_clear_all_removes_from_verified_designs(
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -2480,6 +2537,7 @@ async fn run_unified_backfill_no_actions_defaults_to_tag_untagged() {
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -2705,6 +2763,7 @@ async fn run_unified_backfill_file_dependent_actions_write_back() {
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -2750,12 +2809,12 @@ async fn select_color_count_candidates_respects_missing_previews_only() {
     seed_design_with_image(&pool, 1, Some(b"fake_png"), Some("2d")).await;
     seed_design_with_image(&pool, 2, None, None).await;
 
-    let all = select_color_count_candidates(&pool, 100, 0, None, false, false)
+    let all = select_color_count_candidates(&pool, 100, 0, None, false, false, false)
         .await
         .unwrap();
     assert!(all.contains(&1) && all.contains(&2));
 
-    let missing_only = select_color_count_candidates(&pool, 100, 0, None, true, false)
+    let missing_only = select_color_count_candidates(&pool, 100, 0, None, true, false, false)
         .await
         .unwrap();
     assert!(missing_only.contains(&2));
@@ -2771,7 +2830,7 @@ async fn select_hoop_dimension_candidates_respects_missing_previews_only() {
     seed_design_with_image(&pool, 1, Some(b"fake_png"), Some("2d")).await;
     seed_design_with_image(&pool, 2, None, None).await;
 
-    let missing_only = select_hoop_dimension_candidates(&pool, 100, 0, None, true, false)
+    let missing_only = select_hoop_dimension_candidates(&pool, 100, 0, None, true, false, false)
         .await
         .unwrap();
     assert!(missing_only.contains(&2));
@@ -2792,7 +2851,7 @@ async fn select_color_count_candidates_overwrite_includes_designs_with_existing_
         .unwrap();
 
     // Gap-fill (overwrite = false) skips a design that already has counts.
-    let gap = select_color_count_candidates(&pool, 100, 0, None, false, false)
+    let gap = select_color_count_candidates(&pool, 100, 0, None, false, false, false)
         .await
         .unwrap();
     assert!(
@@ -2801,7 +2860,7 @@ async fn select_color_count_candidates_overwrite_includes_designs_with_existing_
     );
 
     // Overwrite (scope 'all') recomputes it anyway.
-    let overwritten = select_color_count_candidates(&pool, 100, 0, None, false, true)
+    let overwritten = select_color_count_candidates(&pool, 100, 0, None, false, true, false)
         .await
         .unwrap();
     assert!(
@@ -2820,7 +2879,7 @@ async fn select_hoop_dimension_candidates_overwrite_includes_designs_with_existi
         .await
         .unwrap();
 
-    let gap = select_hoop_dimension_candidates(&pool, 100, 0, None, false, false)
+    let gap = select_hoop_dimension_candidates(&pool, 100, 0, None, false, false, false)
         .await
         .unwrap();
     assert!(
@@ -2828,7 +2887,7 @@ async fn select_hoop_dimension_candidates_overwrite_includes_designs_with_existi
         "gap-fill should not recompute a design that already has dimensions"
     );
 
-    let overwritten = select_hoop_dimension_candidates(&pool, 100, 0, None, false, true)
+    let overwritten = select_hoop_dimension_candidates(&pool, 100, 0, None, false, true, false)
         .await
         .unwrap();
     assert!(
@@ -2879,6 +2938,7 @@ async fn run_unified_backfill_images_only_does_not_modify_stitch_or_color_counts
             workers: Some(1),
             delay_seconds: Some(0.0),
             vision_delay_seconds: Some(0.0),
+            include_archived: None,
         },
         false,
     )
@@ -2923,5 +2983,119 @@ async fn run_unified_backfill_images_only_does_not_modify_stitch_or_color_counts
         color_change_count,
         Some(777),
         "color_change_count should remain untouched"
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn backfill_and_candidate_counts_skip_archived_by_default_and_include_when_opted_in() {
+    clear_stop_signal();
+    let pool = make_test_pool().await;
+    seed_basic(&pool).await;
+
+    // Archive design 1 (cute_cat.pes, untagged)
+    sqlx::query("UPDATE designs SET is_archived = 1 WHERE id = 1")
+        .execute(&pool)
+        .await
+        .expect("archive design 1");
+
+    // Candidate count skips archived by default (only design 3 is untagged & active)
+    let counts_default = count_tagging_candidates(&pool, "tag_untagged", &[], true, false)
+        .await
+        .expect("count default");
+    assert_eq!(counts_default.total_count, 1);
+
+    // Candidate count includes archived when opted in (designs 1 and 3)
+    let counts_with_archived = count_tagging_candidates(&pool, "tag_untagged", &[], true, true)
+        .await
+        .expect("count with archived");
+    assert_eq!(counts_with_archived.total_count, 2);
+
+    // Running backfill with include_archived = None skips archived design 1
+    let summary_default = run_unified_backfill(
+        &pool,
+        UnifiedBackfillRequest {
+            actions: Some(UnifiedBackfillActions {
+                tagging: Some(TaggingActionOptions {
+                    action: Some("tag_untagged".to_string()),
+                    modes: Some(vec!["path_rule".to_string()]),
+                    merge_mode: None,
+                    exclude_verified: None,
+                    folder_path: None,
+                    folder_paths: None,
+                    include_subfolders: None,
+                    enabled: Some(true),
+                }),
+                stitching: None,
+                images: None,
+                color_counts: None,
+                hoop_dimensions: None,
+                fingerprinting: None,
+            }),
+            batch_size: Some(100),
+            commit_every: Some(100),
+            workers: Some(1),
+            delay_seconds: Some(0.0),
+            vision_delay_seconds: Some(0.0),
+            include_archived: None,
+        },
+        false,
+    )
+    .await
+    .expect("backfill default");
+    assert_eq!(summary_default.processed, 1);
+
+    let archived_tags: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM design_tags WHERE design_id = 1")
+            .fetch_one(&pool)
+            .await
+            .expect("count archived tags");
+    assert_eq!(
+        archived_tags, 0,
+        "archived design should be skipped by default"
+    );
+
+    // Running backfill with include_archived = Some(true) processes archived design 1
+    let summary_included = run_unified_backfill(
+        &pool,
+        UnifiedBackfillRequest {
+            actions: Some(UnifiedBackfillActions {
+                tagging: Some(TaggingActionOptions {
+                    action: Some("tag_untagged".to_string()),
+                    modes: Some(vec!["path_rule".to_string()]),
+                    merge_mode: None,
+                    exclude_verified: None,
+                    folder_path: None,
+                    folder_paths: None,
+                    include_subfolders: None,
+                    enabled: Some(true),
+                }),
+                stitching: None,
+                images: None,
+                color_counts: None,
+                hoop_dimensions: None,
+                fingerprinting: None,
+            }),
+            batch_size: Some(100),
+            commit_every: Some(100),
+            workers: Some(1),
+            delay_seconds: Some(0.0),
+            vision_delay_seconds: Some(0.0),
+            include_archived: Some(true),
+        },
+        false,
+    )
+    .await
+    .expect("backfill with archived");
+    assert_eq!(summary_included.processed, 2);
+
+    let archived_tags_after: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM design_tags WHERE design_id = 1")
+            .fetch_one(&pool)
+            .await
+            .expect("count archived tags after");
+    assert!(
+        archived_tags_after > 0,
+        "archived design should be tagged when include_archived is true"
     );
 }

@@ -9,6 +9,7 @@
     updateDesignMetadata,
     setDesignRating,
     setDesignStitched,
+    setDesignArchived,
     setDesignVerification,
     removeDesignTag,
     addDesignToProject,
@@ -506,6 +507,29 @@
     detailDeleteModalOpen = true;
   }
 
+  async function toggleDetailArchived() {
+    if (!detailItem?.id || detailSaving) return;
+    const nextArchived = !detailItem.isArchived;
+    detailSaving = true;
+    beginBusy(nextArchived ? "Archiving design" : "Unarchiving design");
+    try {
+      const result = await setDesignArchived(detailItem.id, nextArchived);
+      if (result.persisted) {
+        addToast(result.message, "success");
+        browseSessionStore.invalidateCache();
+        notifyCatalogueMutated().catch(() => {});
+        await refreshDetailAfterAction();
+      } else {
+        addToast(result.message || "Could not update archive status.", "error");
+      }
+    } catch (e) {
+      addToast(`Could not update archive status: ${e}`, "error");
+    } finally {
+      detailSaving = false;
+      endBusy();
+    }
+  }
+
   function closeDeleteModal() {
     if (detailSaving) return;
     detailDeleteModalOpen = false;
@@ -673,9 +697,20 @@
             <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide"
               >{detailItem.isMasterOnly ? "Master Filename" : "Filename"}</span
             >
-            <p class="font-medium text-[var(--text-primary)] text-sm mt-0.5">
-              {detailItem.filename || "Unknown"}
-            </p>
+            <div class="flex items-center gap-2 mt-0.5">
+              <p class="font-medium text-[var(--text-primary)] text-sm">
+                {detailItem.filename || "Unknown"}
+              </p>
+              {#if detailItem.isArchived}
+                <span
+                  class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 bg-[var(--surface-card-subtle)] border border-[var(--border-strong)] text-[var(--text-secondary)] leading-none"
+                  title="Archived design"
+                  data-testid="detail-archived-badge"
+                >
+                  Archived
+                </span>
+              {/if}
+            </div>
           </div>
           <div>
             <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide"
@@ -1180,8 +1215,17 @@
         </div>
 
         {#if !readOnly}
-          <!-- Delete -->
-          <div class="flex justify-end pt-0.5 pb-2">
+          <!-- Archive & Delete -->
+          <div class="flex justify-end gap-2 pt-0.5 pb-2">
+            <button
+              type="button"
+              class="menu-button-secondary text-xs px-2.5 py-1.5"
+              onclick={toggleDetailArchived}
+              disabled={detailSaving}
+              data-testid="detail-archive-btn"
+            >
+              {detailItem.isArchived ? "Unarchive design" : "Archive design"}
+            </button>
             <button
               class="menu-button-secondary text-[var(--notice-error-text)] border-[var(--notice-error-border)] hover:bg-[var(--notice-error-bg)] text-xs px-2.5 py-1.5"
               onclick={openDeleteModal}

@@ -4,6 +4,7 @@
 //! # Designs Route Module
 //!
 //! Submodules:
+//! - [`archive`]: Single and bulk design archiving and unarchiving.
 //! - [`browse`]: Design catalog search, filtering, and pagination.
 //! - [`browse_query`]: Query token parsing and SQL clause construction.
 //! - [`details`]: Design detail inspection and metadata retrieval.
@@ -15,6 +16,7 @@
 //! - [`types`]: Common shared wire structures and request/response payloads.
 //! - [`verification`]: Bulk design verification status updates.
 
+pub mod archive;
 pub mod browse;
 pub mod browse_query;
 pub mod deletion;
@@ -27,6 +29,7 @@ pub mod tags;
 pub mod types;
 pub mod verification;
 
+pub use archive::*;
 pub use browse::*;
 pub use browse_query::*;
 pub use deletion::*;

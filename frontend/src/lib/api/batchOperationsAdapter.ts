@@ -72,7 +72,8 @@ export async function getBatchOperationsViewModel(): Promise<AdapterBatchOperati
 export async function countTaggingCandidates(
   action: string,
   folderPaths?: string[] | null,
-  includeSubfolders?: boolean | null
+  includeSubfolders?: boolean | null,
+  includeArchived?: boolean | null
 ): Promise<AdapterTaggingCandidateCountResponse> {
   try {
     const payload: Record<string, unknown> = { action: String(action) };
@@ -81,6 +82,7 @@ export async function countTaggingCandidates(
       : [];
     if (folders.length > 0) payload.folderPaths = folders;
     if (includeSubfolders != null) payload.includeSubfolders = Boolean(includeSubfolders);
+    if (includeArchived != null) payload.includeArchived = Boolean(includeArchived);
     const result = await invokeLoose<TaggingScopeCounts>("count_tagging_candidates", payload);
     return {
       source: "rust",
@@ -212,6 +214,7 @@ function buildUnifiedBackfillWireRequest(
     batch_size: Number(request.batch_size ?? 100),
     commit_every: Number(request.commit_every ?? 100),
     workers: Number(request.workers ?? 4),
+    ...(request.include_archived ? { include_archived: true } : {}),
   };
 }
 
@@ -368,6 +371,7 @@ export async function runMaintenanceBackfill({
   commit_every = 100,
   batch_size = 100,
   workers = 4,
+  include_archived = false,
 }: {
   scope?: "all" | "missing_previews";
   generate_previews?: boolean;
@@ -378,6 +382,7 @@ export async function runMaintenanceBackfill({
   commit_every?: number;
   batch_size?: number;
   workers?: number;
+  include_archived?: boolean;
 } = {}): Promise<UnifiedBackfillResult> {
   try {
     const result = await invokeLoose<UnifiedBackfillResult>("run_maintenance_batch", {
@@ -391,6 +396,7 @@ export async function runMaintenanceBackfill({
         commit_every: Number(commit_every),
         batch_size: Number(batch_size),
         workers: Number(workers),
+        ...(include_archived ? { include_archived: true } : {}),
       },
     });
     return {
@@ -421,9 +427,13 @@ export async function runMaintenanceBackfill({
  * Number of designs with no stored preview (`image_data IS NULL`) — the "missing
  * preview" population on the Maintenance tab's Target Scope card.
  */
-export async function countMissingPreviews(): Promise<number> {
+export async function countMissingPreviews(includeArchived = false): Promise<number> {
   try {
-    const result = await invokeLoose<number>("count_missing_preview_designs");
+    const result = includeArchived
+      ? await invokeLoose<number>("count_missing_preview_designs", {
+          includeArchived: true,
+        })
+      : await invokeLoose<number>("count_missing_preview_designs");
     return Number(result ?? 0);
   } catch (error) {
     console.info("count_missing_preview_designs unavailable.", error);

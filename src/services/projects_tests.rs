@@ -88,6 +88,7 @@ async fn test_pool() -> SqlitePool {
                 notes TEXT,
                 rating SMALLINT,
                 is_stitched BOOLEAN NOT NULL DEFAULT 0,
+                is_archived INTEGER NOT NULL DEFAULT 0,
                 image_tags_verified BOOLEAN NOT NULL DEFAULT 0,
                 stitching_tags_verified BOOLEAN NOT NULL DEFAULT 0,
                 date_added DATE,
@@ -1233,6 +1234,7 @@ fn project_design_card_serializes_correct_field_names() {
         designer_name: Some("Designer".to_string()),
         has_image: true,
         image_data_url: Some("data:image/png;base64,abc".to_string()),
+        is_archived: false,
     };
     let json = serde_json::to_value(&card).expect("serialize");
     let map = json.as_object().expect("should be object");
@@ -1241,7 +1243,8 @@ fn project_design_card_serializes_correct_field_names() {
     assert!(map.contains_key("designer_name"));
     assert!(map.contains_key("has_image"));
     assert!(map.contains_key("image_data_url"));
-    assert_eq!(map.len(), 5);
+    assert!(map.contains_key("is_archived"));
+    assert_eq!(map.len(), 6);
 }
 
 #[test]
@@ -1278,6 +1281,7 @@ fn project_print_design_serializes_correct_field_names() {
         designer_name: None,
         rating: Some(3),
         is_stitched: true,
+        is_archived: false,
         notes: Some("Nice".to_string()),
     };
     let json = serde_json::to_value(&design).expect("serialize");
@@ -1294,8 +1298,9 @@ fn project_print_design_serializes_correct_field_names() {
     assert!(map.contains_key("designer_name"));
     assert!(map.contains_key("rating"));
     assert!(map.contains_key("is_stitched"));
+    assert!(map.contains_key("is_archived"));
     assert!(map.contains_key("notes"));
-    assert_eq!(map.len(), 13);
+    assert_eq!(map.len(), 14);
 }
 
 #[test]

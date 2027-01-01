@@ -61,6 +61,7 @@ pub struct Design {
     pub notes: Option<String>,
     pub rating: Option<i64>,
     pub is_stitched: bool,
+    pub is_archived: bool,
     pub image_tags_verified: bool,
     pub stitching_tags_verified: bool,
     pub date_added: Option<String>,

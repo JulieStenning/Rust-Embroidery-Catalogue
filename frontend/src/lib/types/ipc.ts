@@ -26,6 +26,7 @@ export interface SearchPayload {
   search_folder_name?: boolean;
   unverified_only?: boolean;
   verification_status?: "all" | "unverified" | "verified" | "partial" | string | null;
+  archive_status?: "active" | "archived" | "all" | string | null;
   additional_filters?: BrowseAdditionalFilters;
   page?: number;
   page_size?: number;
@@ -58,6 +59,7 @@ export interface BrowseFilterState {
   stitched: string;
   unverifiedOnly: boolean;
   verificationStatus: "all" | "unverified" | "verified" | "partial" | string;
+  archiveStatus: "active" | "archived" | "all" | string;
   imageTagVerification: "all" | "verified" | "unverified" | string;
   stitchingTagVerification: "all" | "verified" | "unverified" | string;
   needsAttention: "off" | "all" | "cannot_draw" | "exceeds_hoop" | "master_only" | string;
@@ -158,6 +160,7 @@ export interface BrowseDesignSummaryWire {
   image_tags: string[];
   stitching_tags: string[];
   is_stitched: boolean;
+  is_archived?: boolean;
   image_tags_verified: boolean;
   stitching_tags_verified: boolean;
   rating: number | null;
@@ -181,6 +184,7 @@ export interface BrowseDesignCard {
   imageTags: string[];
   stitchingTags: string[];
   isStitched: boolean;
+  isArchived?: boolean;
   imageTagsVerified: boolean;
   stitchingTagsVerified: boolean;
   rating: number | null;
@@ -280,6 +284,7 @@ export interface DesignDetailWire {
   notes: string | null;
   rating: number | null;
   is_stitched: boolean;
+  is_archived?: boolean;
   image_tags_verified: boolean;
   stitching_tags_verified: boolean;
   date_added: string | null;
@@ -318,6 +323,7 @@ export interface DesignDetail {
   notes: string | null;
   rating: number | null;
   isStitched: boolean;
+  isArchived?: boolean;
   imageTagsVerified: boolean;
   stitchingTagsVerified: boolean;
   dateAdded: string | null;
@@ -638,6 +644,7 @@ export interface ProjectDesignItem {
   hoop?: string | null;
   rating?: number | null;
   is_stitched?: boolean;
+  is_archived?: boolean;
   tags_checked?: boolean;
   has_image?: boolean;
   width_mm?: number | null;
@@ -926,6 +933,7 @@ export interface UnifiedBackfillRequest {
   commit_every?: number;
   batch_size?: number;
   workers?: number;
+  include_archived?: boolean;
 }
 
 /**
@@ -970,6 +978,7 @@ export interface UnifiedBackfillWireRequest {
   workers?: number | null;
   delay_seconds?: number | null;
   vision_delay_seconds?: number | null;
+  include_archived?: boolean | null;
 }
 
 export interface UnifiedBackfillResult {
@@ -1346,6 +1355,7 @@ export function mapDesignDetailFromWire(wire: DesignDetailWire): DesignDetail {
     notes: wire.notes ?? null,
     rating: wire.rating ?? null,
     isStitched: Boolean(wire.is_stitched),
+    isArchived: Boolean(wire.is_archived),
     imageTagsVerified: Boolean(wire.image_tags_verified),
     stitchingTagsVerified: Boolean(wire.stitching_tags_verified),
     dateAdded: wire.date_added ?? null,

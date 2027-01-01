@@ -627,6 +627,8 @@ fn main() {
             routes::designs::get_design_ids,
             routes::designs::get_design_detail,
             routes::designs::bulk_verify_designs,
+            routes::designs::set_design_archived,
+            routes::designs::bulk_set_designs_archived,
             routes::designs::get_projects_for_browse,
             routes::designs::bulk_add_designs_to_project,
             routes::designs::get_tags_for_browse,

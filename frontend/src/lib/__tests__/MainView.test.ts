@@ -52,6 +52,7 @@ const adapterMock = vi.hoisted(() => ({
   addDesignToProject: vi.fn(),
   removeDesignFromProject: vi.fn(),
   bulkVerifyDesigns: vi.fn(),
+  bulkSetDesignsArchived: vi.fn(),
   bulkAddDesignsToProject: vi.fn(),
   bulkSetTagsForDesigns: vi.fn(),
   bulkDeleteDesigns: vi.fn(),
@@ -61,6 +62,7 @@ const adapterMock = vi.hoisted(() => ({
   updateDesignMetadata: vi.fn(),
   setDesignRating: vi.fn(),
   setDesignStitched: vi.fn(),
+  setDesignArchived: vi.fn(),
   setDesignVerification: vi.fn(),
   setDesignTags: vi.fn(),
   removeDesignTag: vi.fn(),
@@ -399,6 +401,12 @@ beforeEach(() => {
     requested_count: 1,
     verified_count: 1,
   });
+  adapterMock.bulkSetDesignsArchived.mockResolvedValue({
+    ...persisted,
+    requested_count: 1,
+    updated_count: 1,
+    is_archived: true,
+  });
   adapterMock.bulkAddDesignsToProject.mockResolvedValue({
     ...persisted,
     project_id: 1,
@@ -468,6 +476,7 @@ beforeEach(() => {
     "updateDesignMetadata",
     "setDesignRating",
     "setDesignStitched",
+    "setDesignArchived",
     "setDesignVerification",
     "setDesignTags",
     "removeDesignTag",
@@ -1067,7 +1076,7 @@ describe("browse bulk selection and actions", () => {
     });
 
     const checkbox = container.querySelector<HTMLInputElement>(".browse-design-checkbox");
-    await fireEvent.input(element(checkbox));
+    await fireEvent.click(element(checkbox));
 
     await waitFor(() => {
       expect(screen.getByText("1 design selected")).toBeInTheDocument();
@@ -1084,7 +1093,7 @@ describe("browse bulk selection and actions", () => {
     });
 
     const checkbox = container.querySelector<HTMLInputElement>(".browse-design-checkbox");
-    await fireEvent.input(element(checkbox));
+    await fireEvent.click(element(checkbox));
     await waitFor(() => {
       expect(screen.getByText("1 design selected")).toBeInTheDocument();
     });
@@ -1106,7 +1115,7 @@ describe("browse bulk selection and actions", () => {
     });
 
     const checkbox = container.querySelector<HTMLInputElement>(".browse-design-checkbox");
-    await fireEvent.input(element(checkbox));
+    await fireEvent.click(element(checkbox));
     await waitFor(() => {
       expect(screen.getByText("1 design selected")).toBeInTheDocument();
     });
@@ -1132,7 +1141,7 @@ describe("browse bulk selection and actions", () => {
     });
 
     const checkbox = container.querySelector<HTMLInputElement>(".browse-design-checkbox");
-    await fireEvent.input(element(checkbox));
+    await fireEvent.click(element(checkbox));
     await waitFor(() => {
       expect(screen.getByText("1 design selected")).toBeInTheDocument();
     });

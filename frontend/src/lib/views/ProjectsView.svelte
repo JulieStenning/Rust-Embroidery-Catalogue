@@ -538,12 +538,23 @@
                   {/if}
                 </a>
                 <div class="projects-design-meta p-2 flex-1 flex flex-col">
-                  <a
-                    class="projects-design-title-link text-xs font-semibold text-[var(--text-primary)] truncate hover:text-[var(--text-brand)]"
-                    href={`#/designs/${design.id}`}
-                  >
-                    {design.filename}
-                  </a>
+                  <div class="flex items-start justify-between gap-1">
+                    <a
+                      class="projects-design-title-link text-xs font-semibold text-[var(--text-primary)] truncate hover:text-[var(--text-brand)] flex-1"
+                      href={`#/designs/${design.id}`}
+                    >
+                      {design.filename}
+                    </a>
+                    {#if design.is_archived}
+                      <span
+                        class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 bg-[var(--surface-card-subtle)] border border-[var(--border-strong)] text-[var(--text-secondary)] leading-none"
+                        title="Archived design"
+                        data-testid="project-design-archived-badge"
+                      >
+                        Archived
+                      </span>
+                    {/if}
+                  </div>
                   {#if design.designer_name}
                     <p class="text-[11px] text-[var(--text-secondary)]">{design.designer_name}</p>
                   {/if}

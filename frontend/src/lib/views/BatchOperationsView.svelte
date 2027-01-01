@@ -147,6 +147,7 @@
   let countsLoading = $state(false);
   // Protect human-verified designs from being overwritten by an automated pass.
   let excludeVerified = $state(true);
+  let includeArchived = $state(false);
   let showConfirm = $state(false);
   // Two-tab organisation: "Image Tagging" (default) vs
   // "Maintenance & File Processing". Maintenance-only runs process the whole
@@ -209,7 +210,9 @@
   async function loadMissingPreviewCount() {
     missingPreviewCountLoading = true;
     try {
-      missingPreviewCount = await countMissingPreviews();
+      missingPreviewCount = includeArchived
+        ? await countMissingPreviews(true)
+        : await countMissingPreviews();
     } catch {
       missingPreviewCount = null;
     } finally {
@@ -363,11 +366,9 @@
   ): Promise<void> {
     delete next.folder;
     if (selectedFolderPaths.length === 0) return;
-    const result = await countTaggingCandidates(
-      "retag_all",
-      selectedFolderPaths,
-      includeSubfolders
-    );
+    const result = includeArchived
+      ? await countTaggingCandidates("retag_all", selectedFolderPaths, includeSubfolders, true)
+      : await countTaggingCandidates("retag_all", selectedFolderPaths, includeSubfolders);
     next.folder = result.counts;
   }
 
@@ -421,7 +422,9 @@
     try {
       await Promise.all([
         ...targets.map(async ([key, scopeAction]) => {
-          const result = await countTaggingCandidates(scopeAction);
+          const result = includeArchived
+            ? await countTaggingCandidates(scopeAction, null, null, true)
+            : await countTaggingCandidates(scopeAction);
           next[key] = result.counts;
         }),
         loadFolderCountsInto(next),
@@ -483,6 +486,7 @@
         modes,
         merge_mode: merge,
         exclude_verified: excludeVerified,
+        ...(includeArchived ? { include_archived: true } : {}),
         folder_paths:
           scope === "folder" && selectedFolderPaths.length > 0
             ? selectedFolderPaths.slice()
@@ -543,6 +547,7 @@
         commit_every: taggingCommitValue,
         batch_size: taggingBatchValue,
         workers: taggingWorkersValue,
+        ...(includeArchived ? { include_archived: true } : {}),
       });
 
       taggingLastSummary = result || null;
@@ -875,6 +880,29 @@
             </p>
           </div>
         </label>
+
+        <!-- Include archived designs control -->
+        <label
+          class="flex items-start gap-3 text-sm text-[var(--text-primary)] cursor-pointer rounded border border-[var(--border-default)] p-3"
+        >
+          <input
+            type="checkbox"
+            bind:checked={includeArchived}
+            onchange={() => {
+              loadScopeCounts();
+              loadMissingPreviewCount();
+            }}
+            disabled={busyActive}
+            data-testid="batch-include-archived-checkbox"
+            class="mt-1 h-4 w-4 rounded accent-[var(--text-brand)]"
+          />
+          <div>
+            <span class="font-semibold">Include archived designs</span>
+            <p class="text-[var(--text-muted)] text-xs mt-0.5">
+              Archived designs are skipped by default. Tick this to include them in this run.
+            </p>
+          </div>
+        </label>
       </div>
 
       <!-- Step 3: Merge -->
@@ -992,6 +1020,29 @@
             </div>
           </label>
         </div>
+
+        <label
+          class="flex items-start gap-3 text-sm text-[var(--text-primary)] cursor-pointer rounded border border-[var(--border-default)] p-3"
+        >
+          <input
+            type="checkbox"
+            bind:checked={includeArchived}
+            onchange={() => {
+              loadScopeCounts();
+              loadMissingPreviewCount();
+            }}
+            disabled={busyActive}
+            data-testid="maintenance-include-archived-checkbox"
+            class="mt-1 h-4 w-4 rounded accent-[var(--text-brand)]"
+          />
+          <div>
+            <span class="font-semibold">Include archived designs</span>
+            <p class="text-[var(--text-muted)] text-xs mt-0.5">
+              Archived designs are skipped by default. Tick this to include them in maintenance
+              tasks.
+            </p>
+          </div>
+        </label>
       </div>
 
       <div class="route-card p-6 space-y-4">

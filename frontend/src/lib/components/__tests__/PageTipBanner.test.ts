@@ -102,6 +102,11 @@ describe("PageTipBanner", () => {
         "Use the Maintenance & File Processing tab to detect stitching tags from stitch geometry, regenerate thumbnails, refresh stitch and colour counts, and recalculate hoop matches."
       )
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Archived designs are skipped by default in both Image Tagging and Maintenance runs. Tick Include archived designs if you want to include them."
+      )
+    ).toBeInTheDocument();
   });
 
   it("allows dismissing an individual tip and restoring it", async () => {

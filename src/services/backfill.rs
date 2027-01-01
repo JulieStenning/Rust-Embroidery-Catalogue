@@ -76,6 +76,10 @@ pub struct UnifiedBackfillRequest {
     pub workers: Option<i64>,
     pub delay_seconds: Option<f64>,
     pub vision_delay_seconds: Option<f64>,
+    /// When `true`, archived designs (`is_archived = 1`) are included in the
+    /// backfill run. Defaults to `false` (archived designs are skipped).
+    #[serde(default)]
+    pub include_archived: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -280,7 +284,8 @@ pub async fn run_unified_backfill_with_progress(
     truncate_logs_for_new_run()?;
     let stitching_tag_count_before = count_stitching_tags(pool).await?;
     let image_tag_count_before = count_image_tags(pool).await?;
-    let missing_preview_count_before = count_missing_previews(pool).await?;
+    let include_archived = request.include_archived.unwrap_or(false);
+    let missing_preview_count_before = count_missing_previews(pool, include_archived).await?;
 
     let actions = request.actions.unwrap_or(UnifiedBackfillActions {
         tagging: Some(TaggingActionOptions {
@@ -300,6 +305,8 @@ pub async fn run_unified_backfill_with_progress(
         fingerprinting: None,
     });
 
+    let include_archived = request.include_archived.unwrap_or(false);
+
     // When this run carries maintenance actions (images / colour-counts /
     // hoop-dimensions) alongside an ENABLED tagging action, those maintenance
     // actions are bounded to the tagging action's candidate scope (mode + folder
@@ -317,6 +324,7 @@ pub async fn run_unified_backfill_with_progress(
                 folder_scopes,
                 include_subfolders: tag.include_subfolders.unwrap_or(true),
                 exclude_verified: tag.exclude_verified.unwrap_or(true),
+                include_archived,
             })
         }
         _ => None,
@@ -459,6 +467,7 @@ pub async fn run_unified_backfill_with_progress(
                     exclude_verified,
                     &folder_scopes,
                     include_subfolders,
+                    include_archived,
                 )
                 .await?;
                 if design_ids.is_empty() {
@@ -623,7 +632,9 @@ pub async fn run_unified_backfill_with_progress(
                 .as_deref()
                 .unwrap_or("none");
             if clear_mode == "unverified" || clear_mode == "all" {
-                let cleared = clear_stitching_tags(pool, clear_mode, missing_previews_only).await?;
+                let cleared =
+                    clear_stitching_tags(pool, clear_mode, missing_previews_only, include_archived)
+                        .await?;
                 let cleared_count = cleared.len();
                 touched_design_ids.extend(cleared);
                 let after_clear_count = count_stitching_tags(pool).await?;
@@ -650,6 +661,7 @@ pub async fn run_unified_backfill_with_progress(
                     batch_size,
                     stitching_cursor,
                     missing_previews_only,
+                    include_archived,
                 )
                 .await?;
                 if stitching_candidates.is_empty() {
@@ -754,6 +766,7 @@ pub async fn run_unified_backfill_with_progress(
                     image_batch_size,
                     image_cursor,
                     maintenance_scope.as_ref(),
+                    include_archived,
                 )
                 .await?;
                 if image_candidates.is_empty() {
@@ -814,6 +827,7 @@ pub async fn run_unified_backfill_with_progress(
                     maintenance_scope.as_ref(),
                     color_counts_action.missing_previews_only.unwrap_or(false),
                     color_counts_action.overwrite.unwrap_or(false),
+                    include_archived,
                 )
                 .await?;
                 if color_candidates.is_empty() {
@@ -868,6 +882,7 @@ pub async fn run_unified_backfill_with_progress(
                         .missing_previews_only
                         .unwrap_or(false),
                     hoop_dimensions_action.overwrite.unwrap_or(false),
+                    include_archived,
                 )
                 .await?;
                 if hoop_candidates.is_empty() {
@@ -940,7 +955,7 @@ pub async fn run_unified_backfill_with_progress(
 
     let stitching_tag_count_after = count_stitching_tags(pool).await?;
     let image_tag_count_after = count_image_tags(pool).await?;
-    let missing_preview_count_after = count_missing_previews(pool).await?;
+    let missing_preview_count_after = count_missing_previews(pool, include_archived).await?;
 
     Ok(UnifiedBackfillSummary {
         processed,
@@ -1093,6 +1108,7 @@ pub(crate) struct ScopedRun {
     pub folder_scopes: Vec<TaggingFolderScope>,
     pub include_subfolders: bool,
     pub exclude_verified: bool,
+    pub include_archived: bool,
 }
 
 /// Validate and resolve an optional absolute `folder_path` into a folder scope
@@ -1237,6 +1253,9 @@ fn push_tagging_scope_filter(query: &mut QueryBuilder<Sqlite>, scope: Option<&Sc
     if scope.exclude_verified {
         query.push(" AND COALESCE(d.image_tags_verified, 0) = 0");
     }
+    if !scope.include_archived {
+        query.push(" AND COALESCE(d.is_archived, 0) = 0");
+    }
     query.push(") ");
 }
 
@@ -1248,11 +1267,15 @@ async fn count_scope_with_filter(
     base: &str,
     folder_scopes: &[TaggingFolderScope],
     include_subfolders: bool,
+    include_archived: bool,
     verified_filter: &str,
 ) -> Result<i64, AppError> {
     let mut query = QueryBuilder::<Sqlite>::new("SELECT COUNT(*) ");
     query.push(base);
     push_folder_scopes_clauses(&mut query, folder_scopes, include_subfolders);
+    if !include_archived {
+        query.push(" AND COALESCE(d.is_archived, 0) = 0");
+    }
     query.push(verified_filter);
     query
         .build_query_scalar::<i64>()
@@ -1279,14 +1302,24 @@ pub(crate) async fn count_tagging_candidates(
     action: &str,
     folder_scopes: &[TaggingFolderScope],
     include_subfolders: bool,
+    include_archived: bool,
 ) -> Result<TaggingScopeCounts, AppError> {
     let base = tagging_scope_from_where(normalize_tag_mode(Some(action)));
-    let total = count_scope_with_filter(pool, base, folder_scopes, include_subfolders, "").await?;
+    let total = count_scope_with_filter(
+        pool,
+        base,
+        folder_scopes,
+        include_subfolders,
+        include_archived,
+        "",
+    )
+    .await?;
     let unverified = count_scope_with_filter(
         pool,
         base,
         folder_scopes,
         include_subfolders,
+        include_archived,
         " AND COALESCE(d.image_tags_verified, 0) = 0",
     )
     .await?;
@@ -1295,6 +1328,7 @@ pub(crate) async fn count_tagging_candidates(
         base,
         folder_scopes,
         include_subfolders,
+        include_archived,
         " AND COALESCE(d.image_tags_verified, 0) = 1",
     )
     .await?;
@@ -1313,6 +1347,7 @@ async fn select_tagging_design_ids(
     exclude_verified: bool,
     folder_scopes: &[TaggingFolderScope],
     include_subfolders: bool,
+    include_archived: bool,
 ) -> Result<Vec<i64>, AppError> {
     // `min_id` is a keyset cursor so the caller can page through ALL matching
     // designs in ascending-id batches (see the pagination loop in
@@ -1323,6 +1358,9 @@ async fn select_tagging_design_ids(
     push_folder_scopes_clauses(&mut query, folder_scopes, include_subfolders);
     if exclude_verified {
         query.push(" AND COALESCE(d.image_tags_verified, 0) = 0");
+    }
+    if !include_archived {
+        query.push(" AND COALESCE(d.is_archived, 0) = 0");
     }
     query.push(" AND d.id > ");
     query.push_bind(min_id);
@@ -1519,83 +1557,68 @@ async fn count_image_tags(pool: &SqlitePool) -> Result<i64, AppError> {
 
 /// Number of designs that have no stored preview (`image_data IS NULL`) — the flagged
 /// "needs attention" set whose preview could not be generated.
-pub(crate) async fn count_missing_previews(pool: &SqlitePool) -> Result<i64, AppError> {
-    let count =
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM designs WHERE image_data IS NULL")
-            .fetch_one(pool)
-            .await
-            .map_err(|e| AppError::database(format!("failed to count missing previews: {e}")))?;
+pub(crate) async fn count_missing_previews(
+    pool: &SqlitePool,
+    include_archived: bool,
+) -> Result<i64, AppError> {
+    let sql = if include_archived {
+        "SELECT COUNT(*) FROM designs WHERE image_data IS NULL"
+    } else {
+        "SELECT COUNT(*) FROM designs WHERE image_data IS NULL AND COALESCE(is_archived, 0) = 0"
+    };
+    let count = sqlx::query_scalar::<_, i64>(sql)
+        .fetch_one(pool)
+        .await
+        .map_err(|e| AppError::database(format!("failed to count missing previews: {e}")))?;
     Ok(count)
 }
 pub(crate) async fn clear_stitching_tags(
     pool: &SqlitePool,
     mode: &str,
     missing_previews_only: bool,
+    include_archived: bool,
 ) -> Result<Vec<i64>, AppError> {
-    // Determine which designs have stitching tags to clear.
-    let select_sql = match (mode == "all", missing_previews_only) {
-        (true, false) => {
-            "SELECT DISTINCT dt.design_id AS id
-			 FROM design_tags dt
-			 JOIN tags t ON t.id = dt.tag_id
-			 WHERE lower(COALESCE(t.tag_group, '')) = 'stitching'"
-        }
-        (true, true) => {
-            "SELECT DISTINCT dt.design_id AS id
-			 FROM design_tags dt
-			 JOIN designs d ON d.id = dt.design_id
-			 JOIN tags t ON t.id = dt.tag_id
-			 WHERE lower(COALESCE(t.tag_group, '')) = 'stitching'
-			   AND d.image_data IS NULL"
-        }
-        (false, false) => {
-            "SELECT DISTINCT dt.design_id AS id
-			 FROM design_tags dt
-			 JOIN designs d ON d.id = dt.design_id
-			 JOIN tags t ON t.id = dt.tag_id
-			 WHERE lower(COALESCE(t.tag_group, '')) = 'stitching'
-			   AND COALESCE(d.stitching_tags_verified, 0) = 0"
-        }
-        (false, true) => {
-            "SELECT DISTINCT dt.design_id AS id
-			 FROM design_tags dt
-			 JOIN designs d ON d.id = dt.design_id
-			 JOIN tags t ON t.id = dt.tag_id
-			 WHERE lower(COALESCE(t.tag_group, '')) = 'stitching'
-			   AND COALESCE(d.stitching_tags_verified, 0) = 0
-			   AND d.image_data IS NULL"
-        }
-    };
+    let mut select_query = QueryBuilder::<Sqlite>::new(
+        "SELECT DISTINCT dt.design_id AS id
+         FROM design_tags dt
+         JOIN designs d ON d.id = dt.design_id
+         JOIN tags t ON t.id = dt.tag_id
+         WHERE lower(COALESCE(t.tag_group, '')) = 'stitching'",
+    );
+    if mode != "all" {
+        select_query.push(" AND COALESCE(d.stitching_tags_verified, 0) = 0");
+    }
+    if missing_previews_only {
+        select_query.push(" AND d.image_data IS NULL");
+    }
+    if !include_archived {
+        select_query.push(" AND COALESCE(d.is_archived, 0) = 0");
+    }
 
-    let rows = sqlx::query(select_sql)
-        .fetch_all(pool)
-        .await
-        .map_err(|e| AppError::database(format!("failed to load stitching tag candidates: {e}")))?;
+    let rows =
+        select_query.build().fetch_all(pool).await.map_err(|e| {
+            AppError::database(format!("failed to load stitching tag candidates: {e}"))
+        })?;
 
-    // Delete stitching tags according to the chosen mode.
-    let delete_sql = match (mode == "all", missing_previews_only) {
-        (true, false) => {
-            "DELETE FROM design_tags
-			 WHERE tag_id IN (SELECT id FROM tags WHERE lower(COALESCE(tag_group, '')) = 'stitching')"
-        }
-        (true, true) => {
-            "DELETE FROM design_tags
-			 WHERE design_id IN (SELECT id FROM designs WHERE image_data IS NULL)
-			   AND tag_id IN (SELECT id FROM tags WHERE lower(COALESCE(tag_group, '')) = 'stitching')"
-        }
-        (false, false) => {
-            "DELETE FROM design_tags
-			 WHERE design_id IN (SELECT id FROM designs WHERE COALESCE(stitching_tags_verified, 0) = 0)
-			   AND tag_id IN (SELECT id FROM tags WHERE lower(COALESCE(tag_group, '')) = 'stitching')"
-        }
-        (false, true) => {
-            "DELETE FROM design_tags
-			 WHERE design_id IN (SELECT id FROM designs WHERE COALESCE(stitching_tags_verified, 0) = 0 AND image_data IS NULL)
-			   AND tag_id IN (SELECT id FROM tags WHERE lower(COALESCE(tag_group, '')) = 'stitching')"
-        }
-    };
+    let mut delete_query = QueryBuilder::<Sqlite>::new(
+        "DELETE FROM design_tags
+         WHERE design_id IN (SELECT d.id FROM designs d WHERE 1 = 1",
+    );
+    if mode != "all" {
+        delete_query.push(" AND COALESCE(d.stitching_tags_verified, 0) = 0");
+    }
+    if missing_previews_only {
+        delete_query.push(" AND d.image_data IS NULL");
+    }
+    if !include_archived {
+        delete_query.push(" AND COALESCE(d.is_archived, 0) = 0");
+    }
+    delete_query.push(
+        ") AND tag_id IN (SELECT id FROM tags WHERE lower(COALESCE(tag_group, '')) = 'stitching')",
+    );
 
-    sqlx::query(delete_sql)
+    delete_query
+        .build()
         .execute(pool)
         .await
         .map_err(|e| AppError::database(format!("failed to clear stitching tags: {e}")))?;
@@ -1610,12 +1633,16 @@ pub(crate) async fn clear_stitching_tags(
     }
 
     if mode == "all" {
-        let reset_sql = if missing_previews_only {
-            "UPDATE designs SET stitching_tags_verified = 0 WHERE stitching_tags_verified = 1 AND image_data IS NULL"
-        } else {
-            "UPDATE designs SET stitching_tags_verified = 0 WHERE stitching_tags_verified = 1"
-        };
-        sqlx::query(reset_sql).execute(pool).await.map_err(|e| {
+        let mut reset_query = QueryBuilder::<Sqlite>::new(
+            "UPDATE designs SET stitching_tags_verified = 0 WHERE stitching_tags_verified = 1",
+        );
+        if missing_previews_only {
+            reset_query.push(" AND image_data IS NULL");
+        }
+        if !include_archived {
+            reset_query.push(" AND COALESCE(is_archived, 0) = 0");
+        }
+        reset_query.build().execute(pool).await.map_err(|e| {
             AppError::database(format!("failed to reset stitching_tags_verified: {e}"))
         })?;
     }
@@ -1628,40 +1655,33 @@ pub(crate) async fn select_stitching_candidates(
     limit: i64,
     min_id: i64,
     missing_previews_only: bool,
+    include_archived: bool,
 ) -> Result<Vec<StitchingCandidate>, AppError> {
-    let query_sql = if missing_previews_only {
+    let mut query = QueryBuilder::<Sqlite>::new(
         "SELECT d.id, d.filename, d.filepath
-		 FROM designs d
-		 WHERE NOT EXISTS (
-		   SELECT 1
-		   FROM design_tags dt
-		   JOIN tags t ON t.id = dt.tag_id
-		   WHERE dt.design_id = d.id AND lower(COALESCE(t.tag_group, '')) = 'stitching'
-		 )
-		 AND d.image_data IS NULL
-		 AND d.id > ?
-		 ORDER BY d.id ASC
-		 LIMIT ?"
-    } else {
-        "SELECT d.id, d.filename, d.filepath
-		 FROM designs d
-		 WHERE NOT EXISTS (
-		   SELECT 1
-		   FROM design_tags dt
-		   JOIN tags t ON t.id = dt.tag_id
-		   WHERE dt.design_id = d.id AND lower(COALESCE(t.tag_group, '')) = 'stitching'
-		 )
-		 AND d.id > ?
-		 ORDER BY d.id ASC
-		 LIMIT ?"
-    };
+         FROM designs d
+         WHERE NOT EXISTS (
+           SELECT 1
+           FROM design_tags dt
+           JOIN tags t ON t.id = dt.tag_id
+           WHERE dt.design_id = d.id AND lower(COALESCE(t.tag_group, '')) = 'stitching'
+         )",
+    );
+    if missing_previews_only {
+        query.push(" AND d.image_data IS NULL");
+    }
+    if !include_archived {
+        query.push(" AND COALESCE(d.is_archived, 0) = 0");
+    }
+    query.push(" AND d.id > ");
+    query.push_bind(min_id);
+    query.push(" ORDER BY d.id ASC LIMIT ");
+    query.push_bind(limit);
 
-    let rows = sqlx::query(query_sql)
-        .bind(min_id)
-        .bind(limit)
-        .fetch_all(pool)
-        .await
-        .map_err(|e| AppError::database(format!("failed to select stitching candidates: {e}")))?;
+    let rows =
+        query.build().fetch_all(pool).await.map_err(|e| {
+            AppError::database(format!("failed to select stitching candidates: {e}"))
+        })?;
 
     let mut candidates = Vec::new();
     for row in rows {
@@ -1796,6 +1816,7 @@ async fn select_image_candidates(
     limit: i64,
     min_id: i64,
     scope: Option<&ScopedRun>,
+    include_archived: bool,
 ) -> Result<Vec<i64>, AppError> {
     // When redo is false, only designs with no stored preview are candidates.
     // `scope` optionally bounds the whole query to an accompanying tagging action's
@@ -1803,6 +1824,9 @@ async fn select_image_candidates(
     let mut query = QueryBuilder::<Sqlite>::new("SELECT d.id FROM designs d WHERE 1 = 1");
     if !redo {
         query.push(" AND image_data IS NULL");
+    }
+    if !include_archived {
+        query.push(" AND COALESCE(d.is_archived, 0) = 0");
     }
     push_tagging_scope_filter(&mut query, scope);
     query.push(" AND d.id > ");
@@ -1929,6 +1953,7 @@ async fn select_color_count_candidates(
     scope: Option<&ScopedRun>,
     missing_previews_only: bool,
     overwrite: bool,
+    include_archived: bool,
 ) -> Result<Vec<i64>, AppError> {
     let mut query = QueryBuilder::<Sqlite>::new(if overwrite {
         // Recompute & overwrite every row in the population (no NULL gap filter).
@@ -1938,6 +1963,9 @@ async fn select_color_count_candidates(
     });
     if missing_previews_only {
         query.push(" AND d.image_data IS NULL");
+    }
+    if !include_archived {
+        query.push(" AND COALESCE(d.is_archived, 0) = 0");
     }
     push_tagging_scope_filter(&mut query, scope);
     query.push(" AND d.id > ");
@@ -2039,6 +2067,7 @@ async fn select_hoop_dimension_candidates(
     scope: Option<&ScopedRun>,
     missing_previews_only: bool,
     overwrite: bool,
+    include_archived: bool,
 ) -> Result<Vec<i64>, AppError> {
     let mut query = QueryBuilder::<Sqlite>::new(if overwrite {
         // Recompute & overwrite every row in the population (no NULL gap filter).
@@ -2048,6 +2077,9 @@ async fn select_hoop_dimension_candidates(
     });
     if missing_previews_only {
         query.push(" AND d.image_data IS NULL");
+    }
+    if !include_archived {
+        query.push(" AND COALESCE(d.is_archived, 0) = 0");
     }
     push_tagging_scope_filter(&mut query, scope);
     query.push(" AND d.id > ");

@@ -27,6 +27,7 @@ const adapterMocks = vi.hoisted(() => ({
   listSources: vi.fn(),
   listHoops: vi.fn(),
   bulkVerifyDesigns: vi.fn(),
+  bulkSetDesignsArchived: vi.fn(),
   bulkAddDesignsToProject: vi.fn(),
   bulkSetTagsForDesigns: vi.fn(),
   bulkDeleteDesigns: vi.fn(),
@@ -97,6 +98,7 @@ interface WireDesign {
   rating?: number | null;
   folder?: string;
   date_added?: string;
+  is_archived?: boolean;
   project_names?: string[] | string;
 }
 
@@ -481,6 +483,13 @@ describe("BrowseView", () => {
       source: "rust",
       persisted: true,
       verified_count: 1,
+    });
+    adapterMocks.bulkSetDesignsArchived.mockResolvedValue({
+      source: "rust",
+      persisted: true,
+      requested_count: 1,
+      updated_count: 1,
+      is_archived: true,
     });
     adapterMocks.bulkAddDesignsToProject.mockResolvedValue({
       source: "rust",
@@ -3829,6 +3838,76 @@ describe("BrowseView", () => {
       await fireEvent.keyDown(searchInput, { key: "Escape" });
 
       expect(adapterMocks.cancelBrowseSearch).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("design archiving", () => {
+    it("defaults archive_status to active, filters by archived/all, and renders Archived badge on archived cards", async () => {
+      adapterMocks.getBrowseDesigns.mockResolvedValue(
+        listResponse([
+          design({ id: 1, filename: "active.pes", is_archived: false }),
+          design({ id: 2, filename: "old.pes", is_archived: true }),
+        ])
+      );
+
+      renderBrowse();
+
+      await waitFor(() => {
+        expect(screen.getByText("active.pes")).toBeInTheDocument();
+      });
+
+      expect(adapterMocks.getBrowseDesigns).toHaveBeenCalledWith(
+        expect.objectContaining({ archive_status: "active" })
+      );
+
+      // Archived card displays the Archived badge
+      expect(screen.getByTestId("design-card-archived-badge")).toHaveTextContent("Archived");
+
+      const archiveSelect = screen.getByTestId("filter-archive-status") as HTMLSelectElement;
+      expect(archiveSelect.value).toBe("active");
+
+      await fireEvent.change(archiveSelect, { target: { value: "archived" } });
+      await waitFor(() => {
+        expect(adapterMocks.getBrowseDesigns).toHaveBeenLastCalledWith(
+          expect.objectContaining({ archive_status: "archived" })
+        );
+      });
+      expect(screen.getByTestId("active-filter-chip-archive-status")).toHaveTextContent(
+        "Archived: Archived only"
+      );
+    });
+
+    it("bulk archives selected designs without a confirmation modal and shows a toast", async () => {
+      adapterMocks.getBrowseDesigns.mockResolvedValue(
+        listResponse([
+          design({ id: 1, filename: "one.pes", is_archived: false }),
+          design({ id: 2, filename: "two.pes", is_archived: false }),
+        ])
+      );
+      adapterMocks.bulkSetDesignsArchived.mockResolvedValue({
+        source: "rust",
+        persisted: true,
+        requested_count: 2,
+        updated_count: 2,
+        is_archived: true,
+      });
+
+      renderBrowse();
+
+      await waitFor(() => {
+        expect(screen.getByText("one.pes")).toBeInTheDocument();
+      });
+
+      await fireEvent.click(screen.getByLabelText("Select one.pes"));
+      await fireEvent.click(screen.getByLabelText("Select two.pes"));
+
+      const archiveBtn = screen.getByTestId("browse-bulk-archive-btn");
+      await fireEvent.click(archiveBtn);
+
+      await waitFor(() => {
+        expect(adapterMocks.bulkSetDesignsArchived).toHaveBeenCalledWith([1, 2], true);
+        expect(toastMock.addToast).toHaveBeenCalledWith("2 designs archived.", "success");
+      });
     });
   });
 });

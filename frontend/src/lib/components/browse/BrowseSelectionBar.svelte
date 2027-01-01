@@ -20,6 +20,10 @@
    *   onCloseBulkProjectModal: () => void,
    *   onToggleBulkProjectSelection: (projectId: number | string, checked: boolean) => void,
    *   onAddSelectedToProject: () => void,
+   *   canBulkArchive?: boolean,
+   *   canBulkUnarchive?: boolean,
+   *   onRunBulkArchive?: () => void,
+   *   onRunBulkUnarchive?: () => void,
    *   onOpenBrowseDeleteConfirm: () => void,
    *   onClearBrowseSelection: () => void
    * }}
@@ -37,6 +41,10 @@
     onCloseBulkProjectModal,
     onToggleBulkProjectSelection,
     onAddSelectedToProject,
+    canBulkArchive = true,
+    canBulkUnarchive = false,
+    onRunBulkArchive,
+    onRunBulkUnarchive,
     onOpenBrowseDeleteConfirm,
     onClearBrowseSelection,
   } = $props();
@@ -120,6 +128,28 @@
           </div>
         </div>
       </details>
+
+      {#if canBulkArchive && onRunBulkArchive}
+        <button
+          type="button"
+          class="menu-button-secondary ui-action-button text-xs"
+          onclick={onRunBulkArchive}
+          data-testid="browse-bulk-archive-btn"
+        >
+          Archive selected
+        </button>
+      {/if}
+
+      {#if canBulkUnarchive && onRunBulkUnarchive}
+        <button
+          type="button"
+          class="menu-button-secondary ui-action-button text-xs"
+          onclick={onRunBulkUnarchive}
+          data-testid="browse-bulk-unarchive-btn"
+        >
+          Unarchive selected
+        </button>
+      {/if}
 
       <button type="button" class="menu-button-danger text-xs" onclick={onOpenBrowseDeleteConfirm}>
         Delete selected

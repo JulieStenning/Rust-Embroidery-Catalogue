@@ -525,6 +525,7 @@ async fn test_pool() -> SqlitePool {
 				notes TEXT,
 				rating SMALLINT,
 				is_stitched BOOLEAN NOT NULL DEFAULT 0,
+				is_archived INTEGER NOT NULL DEFAULT 0,
 				image_tags_verified BOOLEAN NOT NULL DEFAULT 0,
 				stitching_tags_verified BOOLEAN NOT NULL DEFAULT 0,
 				date_added DATE,
@@ -4462,4 +4463,112 @@ async fn get_designs_page_with_cancellation_aborts_superseded_and_restores_conne
         .await
         .expect("pooled connection must have progress handler removed after browse query");
     assert_eq!(follow_up.total, 1);
+}
+
+#[tokio::test]
+async fn set_and_bulk_archive_updates_flag_date_updated_and_browse_filters() {
+    let pool = test_pool().await;
+
+    // Seed two additional designs so we have 3 total (id 1 = rose.pes from test_pool)
+    sqlx::query(
+        "INSERT INTO designs (filename, filepath) VALUES ('tulip.pes', 'Folder/tulip.pes'), ('daisy.pes', 'Folder/daisy.pes')",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed extra designs");
+
+    // Initially all 3 are active
+    let active_before = get_designs_page_with_pool(&pool, None)
+        .await
+        .expect("default active browse");
+    assert_eq!(active_before.total, 3);
+    assert!(active_before.items.iter().all(|i| !i.is_archived));
+
+    // Archive design 1 individually
+    let single = set_design_archived_with_pool(&pool, 1, true)
+        .await
+        .expect("archive design 1");
+    assert!(single.is_archived);
+    assert_eq!(single.design_id, 1);
+
+    let date_updated: Option<String> =
+        sqlx::query_scalar("SELECT date_updated FROM designs WHERE id = 1")
+            .fetch_one(&pool)
+            .await
+            .expect("read date_updated");
+    assert!(date_updated.is_some(), "archiving must stamp date_updated");
+
+    // Default browse ("active" / None) hides archived design 1
+    let active_after_single = get_designs_page_with_pool(&pool, None)
+        .await
+        .expect("active browse after single archive");
+    assert_eq!(active_after_single.total, 2);
+    assert!(!active_after_single.items.iter().any(|i| i.id == 1));
+
+    // "archived" returns only design 1 with is_archived = true
+    let archived_only = get_designs_page_with_pool(
+        &pool,
+        Some(GetDesignsPayload {
+            archive_status: Some("archived".to_string()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("archived only browse");
+    assert_eq!(archived_only.total, 1);
+    assert_eq!(archived_only.items[0].id, 1);
+    assert!(archived_only.items[0].is_archived);
+
+    // "all" returns all 3 designs
+    let all_designs = get_designs_page_with_pool(
+        &pool,
+        Some(GetDesignsPayload {
+            archive_status: Some("all".to_string()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("all browse");
+    assert_eq!(all_designs.total, 3);
+
+    // Detail view exposes is_archived = true
+    let detail = get_design_detail_with_pool(&pool, 1)
+        .await
+        .expect("detail query")
+        .expect("design exists");
+    assert!(detail.is_archived);
+
+    // Bulk archive designs 2 and 3 (with duplicate ID to test dedup)
+    let bulk_arch = bulk_set_designs_archived_with_pool(&pool, &[2, 3, 2], true)
+        .await
+        .expect("bulk archive");
+    assert_eq!(bulk_arch.requested_count, 2);
+    assert_eq!(bulk_arch.updated_count, 2);
+    assert!(bulk_arch.is_archived);
+
+    // All 3 are now archived
+    let active_none = get_designs_page_with_pool(&pool, None)
+        .await
+        .expect("active browse when all archived");
+    assert_eq!(active_none.total, 0);
+
+    // Bulk unarchive design 1 and 2
+    let bulk_unarch = bulk_set_designs_archived_with_pool(&pool, &[1, 2], false)
+        .await
+        .expect("bulk unarchive");
+    assert_eq!(bulk_unarch.updated_count, 2);
+    assert!(!bulk_unarch.is_archived);
+
+    let active_ids = get_design_ids_with_pool(&pool, None)
+        .await
+        .expect("active ids");
+    assert_eq!(active_ids.ids.len(), 2);
+    assert!(!active_ids.ids.contains(&3));
+
+    // Cap enforcement (> 200 rejected)
+    let over_cap: Vec<i64> = (1..=201).collect();
+    let err = bulk_set_designs_archived_with_pool(&pool, &over_cap, true)
+        .await
+        .expect_err("should reject > 200 designs");
+    assert!(err.contains("200"));
 }

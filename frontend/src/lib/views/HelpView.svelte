@@ -108,6 +108,14 @@
           automatically.
         </li>
         <li>
+          <strong>Archiving designs:</strong> Hide designs from your default view without deleting
+          catalogue records or files on disk. Select one or more designs in Browse and click
+          <strong>Archive selected</strong> in the bottom bar. Switch the <strong>Archived</strong>
+          dropdown next to <em>Verification</em> to <em>Archived only</em> or <em>All</em> to view
+          archived designs (shown with an <em>Archived</em> badge) and click
+          <strong>Unarchive selected</strong> to restore them.
+        </li>
+        <li>
           <strong>Sorting:</strong> Sort by Date Added, Date Updated, Name, Rating, Stitched, or
           <em>Folder</em> (folder order with filenames sorted A&ndash;Z).
         </li>
@@ -178,8 +186,10 @@
           embroidery file in Windows File Explorer.
         </li>
         <li>
-          <strong>Edit metadata:</strong> Add or remove tags, assign star ratings, mark as stitched, or
-          write personal project notes.
+          <strong>Edit metadata &amp; archive:</strong> Add or remove tags, assign star ratings,
+          mark as stitched, write personal project notes, or click <strong>Archive design</strong>
+          (or <strong>Unarchive design</strong>) to hide or restore the design without touching
+          files on disk.
         </li>
       </ul>
       <p class="pt-2 border-t border-[var(--border-default)] text-xs">
@@ -439,6 +449,11 @@
           and stitch totals, or update hoop matching.
         </li>
         <li>
+          <strong>Archived designs:</strong> Batch tagging and maintenance runs skip archived
+          designs by default. Tick <strong>Include archived designs</strong> if you want to process them
+          as well.
+        </li>
+        <li>
           <strong>Tag verification workflow:</strong> Automated tagging clusters similar designs together
           so you can verify whole pages in Browse.
         </li>
@@ -475,8 +490,9 @@
           and colour counts using the <strong>Print Sheet</strong> button.
         </li>
         <li>
-          <strong>Safe removal:</strong> Removing designs or deleting a project never deletes the underlying
-          design records or files.
+          <strong>Safe removal &amp; archived designs:</strong> Removing designs or deleting a
+          project never deletes the underlying design records or files. Archived designs remain
+          visible in their projects with an <em>Archived</em> badge.
         </li>
       </ul>
       <p class="pt-2 border-t border-[var(--border-default)] text-xs">

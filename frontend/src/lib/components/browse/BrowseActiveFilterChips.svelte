@@ -16,6 +16,21 @@
       /** @type {BrowseActiveFilterItem[]} */
       const chips = [];
 
+      // Archive Status (non-default when showing archived or all)
+      if (browseFilters.archiveStatus === "archived") {
+        chips.push({
+          id: "archive-status",
+          label: "Archived: Archived only",
+          onRemove: () => onUpdateFilter("archiveStatus", "active"),
+        });
+      } else if (browseFilters.archiveStatus === "all") {
+        chips.push({
+          id: "archive-status",
+          label: "Archived: All",
+          onRemove: () => onUpdateFilter("archiveStatus", "active"),
+        });
+      }
+
       // Designers
       if (Array.isArray(browseFilters.designerFilters)) {
         for (const designer of browseFilters.designerFilters) {

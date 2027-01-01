@@ -18,6 +18,7 @@ Double-click any design card in [Browse](#/designs) to open its detail page. Her
 2. **Stitched status**: Click **Mark as Stitched** (or **Mark as Not Stitched**) to track designs you have completed.
 3. **Notes**: Type in the **Notes** box and click **Save**.
 4. **Designer & Source**: Change the assigned designer, source, or hoop, then click **Save**.
+5. **Archive status**: Click **Archive design** (or **Unarchive design**) at the bottom of the right-hand column to hide or restore the design in the default Browse view without touching files on disk. Archived designs display an **Archived** badge next to the filename.
 
 ---
 

@@ -113,6 +113,7 @@ export function defaultBrowseFilters(): BrowseFilterState {
     stitched: "",
     unverifiedOnly: false,
     verificationStatus: "all",
+    archiveStatus: "active",
     imageTagVerification: "all",
     stitchingTagVerification: "all",
     needsAttention: "off",

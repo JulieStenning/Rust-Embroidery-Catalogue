@@ -113,6 +113,7 @@ describe("HelpView", () => {
 
       expect(section.getByText("Search operators:")).toBeInTheDocument();
       expect(section.getByText("Verification status:")).toBeInTheDocument();
+      expect(section.getByText("Archiving designs:")).toBeInTheDocument();
       expect(section.getByText("Quick search vs. filters:")).toBeInTheDocument();
       expect(section.getByText("Active filter chips:")).toBeInTheDocument();
       expect(section.getByText("Sorting:")).toBeInTheDocument();
@@ -161,7 +162,7 @@ describe("HelpView", () => {
       expect(section.getByText("Print worksheet:")).toBeInTheDocument();
       expect(section.getByText("Open in embroidery software:")).toBeInTheDocument();
       expect(section.getByText("Find on disk:")).toBeInTheDocument();
-      expect(section.getByText("Edit metadata:")).toBeInTheDocument();
+      expect(section.getByText("Edit metadata & archive:")).toBeInTheDocument();
 
       const guideLink = section.getByRole("link", {
         name: "Read guide → Design Detail Guide",
@@ -430,7 +431,7 @@ describe("HelpView", () => {
       expect(section.getByText("What projects are for:")).toBeInTheDocument();
       expect(section.getByText("Adding designs:")).toBeInTheDocument();
       expect(section.getByText("Printing:")).toBeInTheDocument();
-      expect(section.getByText("Safe removal:")).toBeInTheDocument();
+      expect(section.getByText("Safe removal & archived designs:")).toBeInTheDocument();
 
       const guideLink = section.getByRole("link", {
         name: "Read full guide → Projects Guide",

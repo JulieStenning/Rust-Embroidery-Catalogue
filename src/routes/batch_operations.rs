@@ -189,6 +189,7 @@ pub async fn count_tagging_candidates(
     folder_path: Option<String>,
     folder_paths: Option<Vec<String>>,
     include_subfolders: Option<bool>,
+    include_archived: Option<bool>,
 ) -> Result<backfill::TaggingScopeCounts, String> {
     let folder_scopes = backfill::resolve_folder_scopes_from_options(
         folder_paths.as_deref(),
@@ -200,6 +201,7 @@ pub async fn count_tagging_candidates(
         action.as_deref().unwrap_or("tag_untagged"),
         &folder_scopes,
         include_subfolders.unwrap_or(true),
+        include_archived.unwrap_or(false),
     )
     .await
     .map_err(|e| e.to_string())
@@ -338,6 +340,7 @@ pub async fn run_stitching_backfill(
         workers: Some(1),
         delay_seconds: None,
         vision_delay_seconds: None,
+        include_archived: None,
     };
     backfill::run_unified_backfill(&state.db_pool()?, request, false)
         .await
@@ -362,6 +365,8 @@ pub struct MaintenanceBatchRequest {
     pub batch_size: Option<i64>,
     pub commit_every: Option<i64>,
     pub workers: Option<i64>,
+    #[serde(default)]
+    pub include_archived: Option<bool>,
 }
 
 #[tauri::command]
@@ -431,6 +436,7 @@ pub async fn run_maintenance_batch(
         workers: request.workers,
         delay_seconds: None,
         vision_delay_seconds: None,
+        include_archived: request.include_archived,
     };
 
     backfill::run_unified_backfill_with_progress(
@@ -447,8 +453,11 @@ pub async fn run_maintenance_batch(
 /// Number of designs with no stored preview (`image_data IS NULL`) — the "missing
 /// preview" population used by the Maintenance tab's Target Scope card.
 #[tauri::command]
-pub async fn count_missing_preview_designs(state: State<'_, AppState>) -> Result<i64, String> {
-    backfill::count_missing_previews(&state.db_pool()?)
+pub async fn count_missing_preview_designs(
+    state: State<'_, AppState>,
+    include_archived: Option<bool>,
+) -> Result<i64, String> {
+    backfill::count_missing_previews(&state.db_pool()?, include_archived.unwrap_or(false))
         .await
         .map_err(|err| err.to_string())
 }

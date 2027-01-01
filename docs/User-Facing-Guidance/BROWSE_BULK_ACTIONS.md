@@ -55,6 +55,18 @@ If no projects exist yet, create one first in [Projects](#/projects).
 
 ---
 
+## Archive or unarchive selected designs
+
+Archiving hides designs from your default catalogue view while keeping their catalogue records, tags, and files on disk intact (and preventing future imports from re-importing them).
+
+1. In [Browse](#/designs), select the designs you want to archive (up to 200 per page).
+2. In the bottom action bar, click **Archive selected**.
+3. To restore archived designs later, switch the **Archived** dropdown at the top to **Archived only** (or **All**), select the designs, and click **Unarchive selected**.
+
+Archiving updates each design's **Date Updated**, so you can quickly find recently changed designs by sorting by **Date Updated** (descending).
+
+---
+
 ## If something goes wrong
 
 | Problem | What to do |

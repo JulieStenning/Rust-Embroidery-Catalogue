@@ -224,6 +224,15 @@
                     >
                       {item.filename}
                     </p>
+                    {#if item.isArchived}
+                      <span
+                        class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 bg-[var(--surface-card-subtle)] border border-[var(--border-strong)] text-[var(--text-secondary)] leading-none"
+                        title="Archived design"
+                        data-testid="design-card-archived-badge"
+                      >
+                        Archived
+                      </span>
+                    {/if}
                     {#if item.imageTagsVerified && item.stitchingTagsVerified}
                       <span
                         class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 badge-status-verified"

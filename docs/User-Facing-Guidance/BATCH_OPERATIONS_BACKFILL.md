@@ -12,7 +12,7 @@ Use the **Image Tagging** tab to assign image (subject) tags. Stitching tags are
 
 1. Open [Admin → Batch Operations](#/admin/batch-operations).
 2. On the **Image Tagging** tab, choose **Apply file & folder rules** under **What do you want to do?**.
-3. Choose which designs to process: **Untagged designs only**, **Specific folder(s)**, or **Entire collection**.
+3. Choose which designs to process: **Untagged designs only**, **Specific folder(s)**, or **Entire collection**. Archived designs are skipped by default; tick **Include archived designs** if you want to process them too.
 4. Choose what should happen to existing image tags:
    - **Add new tags only**: keeps your current image tags and adds any newly discovered ones.
    - **Complete reset**: replaces image tags on the selected designs with fresh results.

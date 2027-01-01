@@ -268,6 +268,7 @@ async fn test_count_tagging_candidates_reports_scope_counts() {
         None,
         None,
         None,
+        None,
     )
     .await
     .unwrap();
@@ -281,6 +282,7 @@ async fn test_count_tagging_candidates_reports_scope_counts() {
         None,
         None,
         None,
+        None,
     )
     .await
     .unwrap();
@@ -291,6 +293,7 @@ async fn test_count_tagging_candidates_reports_scope_counts() {
     let all = count_tagging_candidates(
         state.clone(),
         Some("retag_all".to_string()),
+        None,
         None,
         None,
         None,
@@ -373,6 +376,7 @@ async fn test_backfills_and_logs() {
         workers: None,
         delay_seconds: None,
         vision_delay_seconds: None,
+        include_archived: None,
     };
     let summary = run_unified_backfill(state.clone(), request).await.unwrap();
     assert_eq!(summary.processed, 0);
@@ -448,6 +452,7 @@ async fn test_run_unified_backfill_errors_when_ai_tagging_requested_without_key(
         workers: None,
         delay_seconds: None,
         vision_delay_seconds: None,
+        include_archived: None,
     };
 
     let result = run_unified_backfill(state.clone(), request).await;
@@ -493,6 +498,7 @@ async fn test_run_unified_backfill_proceeds_without_ai_when_no_ai_modes() {
         workers: None,
         delay_seconds: None,
         vision_delay_seconds: None,
+        include_archived: None,
     };
 
     // File & Folder Rules does not require an API key, so the guard falls
@@ -541,6 +547,7 @@ async fn test_run_unified_backfill_skips_ai_check_when_tagging_disabled() {
         workers: None,
         delay_seconds: None,
         vision_delay_seconds: None,
+        include_archived: None,
     };
 
     let result = run_unified_backfill(state.clone(), request).await;
@@ -623,6 +630,7 @@ async fn test_run_maintenance_batch_options() {
             batch_size: Some(25),
             commit_every: Some(25),
             workers: Some(2),
+            include_archived: None,
         }),
     )
     .await
@@ -642,6 +650,7 @@ async fn test_run_maintenance_batch_options() {
             batch_size: Some(10),
             commit_every: Some(10),
             workers: Some(1),
+            include_archived: None,
         }),
     )
     .await
@@ -661,6 +670,7 @@ async fn test_run_maintenance_batch_options() {
             batch_size: None,
             commit_every: None,
             workers: None,
+            include_archived: None,
         }),
     )
     .await
@@ -680,6 +690,7 @@ async fn test_run_maintenance_batch_options() {
             batch_size: Some(10),
             commit_every: Some(10),
             workers: Some(1),
+            include_archived: None,
         }),
     )
     .await
@@ -714,7 +725,7 @@ async fn test_count_missing_preview_designs() {
     app.manage(app_state);
     let state = app.state::<AppState>();
 
-    let count = count_missing_preview_designs(state).await.unwrap();
+    let count = count_missing_preview_designs(state, None).await.unwrap();
     assert!(count >= 1);
 
     let _ = std::fs::remove_dir_all(&tmp);
@@ -862,6 +873,7 @@ async fn test_run_unified_backfill_with_ai_enabled_and_valid_key() {
         workers: Some(1),
         delay_seconds: None,
         vision_delay_seconds: None,
+        include_archived: None,
     };
 
     let result = run_unified_backfill(state.clone(), request).await;
@@ -887,7 +899,7 @@ async fn test_count_tagging_candidates_defaults_and_options() {
     let state = app.state::<AppState>();
 
     // Test with completely None options (exercises defaults)
-    let counts = count_tagging_candidates(state.clone(), None, None, None, None)
+    let counts = count_tagging_candidates(state.clone(), None, None, None, None, None)
         .await
         .unwrap();
     assert_eq!(counts.total_count, 0);
@@ -899,6 +911,7 @@ async fn test_count_tagging_candidates_defaults_and_options() {
         None,
         Some(vec![folder.to_string_lossy().to_string()]),
         Some(false),
+        None,
     )
     .await;
     assert!(counts2.is_err());
@@ -961,6 +974,7 @@ async fn test_run_maintenance_batch_missing_previews_stitching_isolation() {
             batch_size: Some(10),
             commit_every: Some(10),
             workers: Some(1),
+            include_archived: None,
         }),
     )
     .await

@@ -56,6 +56,11 @@
   function onVerificationChange(e) {
     onUpdateFilter("verificationStatus", e.currentTarget.value);
   }
+
+  /** @param {Event & { currentTarget: HTMLSelectElement }} e */
+  function onArchiveStatusChange(e) {
+    onUpdateFilter("archiveStatus", e.currentTarget.value);
+  }
 </script>
 
 <form
@@ -149,6 +154,26 @@
           <option value="unverified">Unverified only</option>
           <option value="verified">Verified only</option>
           <option value="partial">Partially verified</option>
+        </select>
+      </div>
+      <div class="shrink-0 space-y-1.5">
+        <label
+          for="browse-archive-select"
+          class="ui-section-label block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide cursor-pointer"
+        >
+          Archived
+        </label>
+        <select
+          id="browse-archive-select"
+          class="ui-select-input browse-archive-select border border-[var(--border-default)] rounded px-2.5 py-2 text-xs bg-[var(--surface-input)] text-[var(--text-primary)] h-[38px] cursor-pointer"
+          value={browseFilters.archiveStatus || "active"}
+          onchange={onArchiveStatusChange}
+          data-testid="filter-archive-status"
+          aria-label="Archive status"
+        >
+          <option value="active">Active only</option>
+          <option value="archived">Archived only</option>
+          <option value="all">All</option>
         </select>
       </div>
     </div>

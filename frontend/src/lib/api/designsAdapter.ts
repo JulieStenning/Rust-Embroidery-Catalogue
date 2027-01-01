@@ -127,6 +127,7 @@ function normalizeBrowseItem(
         ? null
         : Math.max(0, Math.min(5, Number(raw.rating))),
     is_stitched: Boolean(raw?.is_stitched),
+    is_archived: Boolean(raw?.is_archived),
     image_tags_verified: Boolean(raw?.image_tags_verified ?? seed % 4 !== 0),
     stitching_tags_verified: Boolean(
       raw?.stitching_tags_verified ?? raw?.image_tags_verified ?? seed % 4 !== 0
@@ -894,6 +895,94 @@ export async function bulkVerifyDesigns(designIds: Array<number | string>) {
       requested_count: normalizedIds.length,
       verified_count: normalizedIds.length,
       persisted: false,
+    };
+  }
+}
+
+/**
+ * Archive or unarchive a single design in the Rust backend.
+ * @param {number | string} designId
+ * @param {boolean} archived
+ */
+export async function setDesignArchived(designId: number | string, archived: boolean) {
+  const normalizedId = Number(designId);
+  if (!Number.isFinite(normalizedId) || normalizedId <= 0) {
+    return {
+      source: "mock",
+      persisted: false,
+      design_id: normalizedId,
+      is_archived: Boolean(archived),
+      message: `Invalid design id: ${designId}`,
+    };
+  }
+
+  try {
+    const result = await invokeLoose("set_design_archived", {
+      designId: normalizedId,
+      archived: Boolean(archived),
+    });
+    return {
+      source: "rust",
+      persisted: true,
+      design_id: Number(result?.design_id ?? normalizedId),
+      is_archived: Boolean(result?.is_archived ?? archived),
+      message: String(result?.message || (archived ? "Design archived." : "Design unarchived.")),
+    };
+  } catch (error) {
+    return {
+      source: "mock",
+      persisted: false,
+      design_id: normalizedId,
+      is_archived: Boolean(archived),
+      message: `Could not update archive status: ${error}`,
+      error: String(error),
+    };
+  }
+}
+
+/**
+ * Archive or unarchive multiple designs in the Rust backend (up to 200 per batch).
+ * @param {Array<number | string>} designIds
+ * @param {boolean} archived
+ */
+export async function bulkSetDesignsArchived(designIds: Array<number | string>, archived: boolean) {
+  const normalizedIds =
+    designIds && typeof designIds[Symbol.iterator] === "function"
+      ? Array.from(designIds)
+          .map((id) => Number(id))
+          .filter((id) => Number.isFinite(id) && id > 0)
+      : [];
+
+  if (normalizedIds.length === 0) {
+    return {
+      source: "mock",
+      requested_count: 0,
+      updated_count: 0,
+      is_archived: Boolean(archived),
+      persisted: false,
+    };
+  }
+
+  try {
+    const result = await invokeLoose("bulk_set_designs_archived", {
+      designIds: normalizedIds,
+      archived: Boolean(archived),
+    });
+    return {
+      source: "rust",
+      requested_count: Number(result?.requested_count ?? normalizedIds.length),
+      updated_count: Number(result?.updated_count ?? 0),
+      is_archived: Boolean(result?.is_archived ?? archived),
+      persisted: true,
+    };
+  } catch (error) {
+    return {
+      source: "mock",
+      requested_count: normalizedIds.length,
+      updated_count: 0,
+      is_archived: Boolean(archived),
+      persisted: false,
+      error: String(error),
     };
   }
 }
